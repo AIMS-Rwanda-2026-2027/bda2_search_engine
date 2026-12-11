@@ -1,0 +1,1206 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{array,booktabs,tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{maroon}{HTML}{7D232A}
+\definecolor{ink}{HTML}{253038}
+\definecolor{teal}{HTML}{1C6262}
+\definecolor{paper}{HTML}{F4F7F7}
+\hypersetup{pdftitle={The Rwandan web - Project walkthrough},pdfauthor={AIMS Rwanda Group 7},
+            colorlinks=true,linkcolor=maroon,urlcolor=teal}
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{maroon}{\textbf{THE RWANDAN WEB}}}
+\fancyhead[R]{\small AIMS Rwanda \enspace\textbar\enspace Group 7}
+\fancyfoot[L]{\footnotesize Project walkthrough and rehearsal guide}
+\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{nosep,leftmargin=1.4em}
+\renewcommand{\arraystretch}{1.18}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\pathref}[1]{\nolinkurl{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\minor}[1]{\textcolor{maroon}{\textbf{#1}}}
+\newtcolorbox{pointbox}[1]{
+  title={#1},colback=paper,colframe=teal!55!white,colbacktitle=teal,
+  coltitle=white,fonttitle=\bfseries,boxrule=0.45pt,arc=1pt,
+  left=7pt,right=7pt,top=6pt,bottom=6pt,before skip=7pt,after skip=7pt
+}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{paper},
+        columns=fullflexible, keepspaces=true,breaklines=true,showstringspaces=false,
+        frame=single,rulecolor=\color{teal!45},aboveskip=6pt,belowskip=6pt,xleftmargin=3pt}
+\input{index-results}
+\input{sample-results}
+
+\begin{document}
+\thispagestyle{empty}
+{\large\color{maroon}\bfseries AFRICAN INSTITUTE FOR MATHEMATICAL SCIENCES}\\[2pt]
+{\large AIMS Rwanda \enspace\textbar\enspace Big Data Analytics with Python}
+
+\vspace{0.9cm}
+{\Huge\bfseries\color{ink} The Rwandan web}\\[0.22cm]
+{\LARGE\color{maroon} Project walkthrough and rehearsal guide}\\[0.2cm]
+{\large Assignment 2 \enspace\textbar\enspace Project 1 \enspace\textbar\enspace Group 7}
+
+\vspace{0.55cm}
+\begin{tabularx}{\textwidth}{@{}YY@{}}
+Wogute David Samuel & Phiri Precious NANGUNU\\
+Antonio Ny Toky Randrianirina & Uwase Irakoze Carine\\
+NDAHIRIWE Moise & \\
+\end{tabularx}
+
+\vspace{0.55cm}
+\begin{pointbox}{What the project did}
+We measured the size and detected languages of the captured \texttt{.rw}
+web in one public Common Crawl release. We then retrieved archived HTML,
+parsed it with Spark, built a sampled domain graph, and indexed the
+pages for search. All five notebooks ran on real data.
+\end{pointbox}
+
+\begin{tabularx}{\textwidth}{@{}YYY@{}}
+\toprule
+\textbf{Full index} & \textbf{Detected Kinyarwanda} & \textbf{Archived HTML sample}\\
+\midrule
+\IndexCaptures{} captures across \IndexDomains{} registered domains &
+\IndexKinCaptures{} captures (\IndexKinPageShare) across \IndexKinDomains{} domains &
+\SamplePages{} pages from \SamplePages{} domains, with 20 pages per zone\\
+\bottomrule
+\end{tabularx}
+
+\vspace{0.45cm}
+This guide explains the data, the code in each stage, the reasons for
+our choices, and the conclusions the evidence supports. The chronological
+code trace follows the calls and files from acquisition to the search
+panel and includes one real capture worked through the pipeline. The closing
+pages contain a runnable demo sequence, a speaking script, and questions
+the group can rehearse. The separate \pathref{report.pdf} at the repository
+root is the six-page assignment report.
+
+\minor{Status at the guide's snapshot.}
+The real-data run and public digest checks are complete. The 30 manual
+parser checks, relevance judgments for 47 returned hits, and individual
+contributions still need the group's input.
+
+\vfill
+{\small Public Common Crawl release \IndexCrawl{} \hfill
+Results snapshot \texttt{c0cff3e}}
+
+\clearpage
+\tableofcontents
+
+\vspace{0.8em}
+\begin{pointbox}{How to use this guide}
+For the group meeting, start with the problem statement, then use the
+three-minute walkthrough and rehearsal questions near the end. For a code
+review, the \hyperref[sec:code-trace]{chronological code trace} follows the
+entry points, notebook cells, and their file handoffs. For submission,
+check the evaluation page and closing section
+against the completed manual work.
+\end{pointbox}
+
+\clearpage
+\section{Problem statement and solution}
+The assignment asks three questions about the captured Rwandan web. How
+many indexed \texttt{.rw} captures and registered domains are there?
+How often is Kinyarwanda detected, and how does that differ by zone?
+Which sites are central in the links we observe? It also asks for a
+search engine that returns deduplicated results from archived pages.
+The brief describes a lecturer-supplied index and archive package. The
+group proceeded with the public material available and rebuilt the
+\texttt{.rw} index from the November 2026 release. \cite{brief,instructions,release}
+
+\begin{center}
+\begin{tikzpicture}[
+  card/.style={draw=teal!75,fill=paper,rounded corners=2pt, minimum height=0.85cm,
+               text width=3.7cm,align=center,inner sep=5pt,font=\small},
+  arrow/.style={-{Latex[length=2mm]}, draw=teal, thick}, node distance=0.85cm and 1.45cm]
+\node[card] (index) {Public \texttt{.rw} Parquet index};
+\node[card,right=of index] (counts) {Counts by zone and detected languages};
+\node[card,below=of index] (warc) {WARC sample and bronze table};
+\node[card,below=of warc] (silver) {Parsed silver pages in Spark};
+\node[card,right=of silver] (results) {Near-duplicates, PageRank and search};
+\draw[arrow] (index) -- (counts);
+\draw[arrow] (index) -- (warc);
+\draw[arrow] (warc) -- (silver);
+\draw[arrow] (silver) -- (results);
+\end{tikzpicture}
+\end{center}
+
+\begin{pointbox}{The distinction to keep throughout the demo}
+The full index tells us \emph{what was captured} and provides the crawl's
+detected language tags. Only the 100-page WARC sample supplies the HTML
+needed for declared languages, link extraction, duplicate analysis and
+search. Each result uses the denominator appropriate to its input.
+\end{pointbox}
+
+\subsection*{How the units connect}
+An index row describes one observation of a URL at a capture time. The
+same URL can occur again. Hostnames can also share a registered domain,
+which is the unit used in the domain counts and graph. The parser works
+on one archived HTML response at a time. Search returns an archived page
+and groups similar pages by their text. These choices let us explain
+why capture, domain, link and search counts refer to different things.
+
+\clearpage
+\section{Repository map and execution modes}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{6.1cm}Y@{}}
+\toprule
+\textbf{Path from the repository root} & \textbf{What it contains}\\
+\midrule
+\pathref{notebooks/stage1-collect.ipynb} &
+Settings, DuckDB counts and detected-language SQL, archive verification and bronze table.\\
+\pathref{notebooks/stage2-scrape.ipynb} &
+Manual inspection cell, Spark partition parser and silver Parquet.\\
+\pathref{notebooks/stage3-analyze.ipynb} &
+Language agreement, near-duplicate grouping, link graph, PageRank and Spark evidence.\\
+\pathref{notebooks/stage4-report.ipynb} &
+The three research answers, with charts and written interpretations.\\
+\pathref{notebooks/stage5-search.ipynb} &
+TF-IDF model, search function, interactive panel and scoring for ten queries.\\
+\pathref{src/public_rw_index.py} and \pathref{src/public_warc_sample.py} &
+Rebuild the full public index, collect the WARC sample and compare public archive digests.\\
+\pathref{src/crawl_archive.py} and \pathref{src/crawl_html.py} &
+Byte-range retrieval, WARC parsing, HTML decoding and link normalization.\\
+\pathref{src/crawl_graph.py} and \pathref{src/crawl_snippets.py} &
+One PageRank iteration and the short previews returned by search.\\
+\pathref{data/README.md} and \pathref{requirements.txt} &
+Data setup and pinned Python dependencies.\\
+\pathref{report.pdf}, \pathref{report/beamer.pdf}, \pathref{report/figures/} &
+Assignment report, group presentation, charts and Spark UI captures.\\
+\pathref{CONTRIBUTIONS.md} &
+The group records each member's actual work here.\\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Where to look while running the project}
+The notebooks find the repository root from either the root directory or
+\pathref{notebooks/}. When the local \pathref{sample/sample-index.parquet}
+is present, they select the real run and write to \pathref{data/real/}.
+A fresh checkout without the sample uses the synthetic data in
+\pathref{data/practice/}. Stage 1 stores the release, source paths and WARC
+inputs in \pathref{data/real/stage1/crawl.json}. The study results in this
+guide come from the public run, including the saved notebook outputs.
+The raw archives, derived datasets and local review files are ignored by Git.
+
+\begin{pointbox}{A practical rule for the demo}
+Check the active run and output directory before showing a notebook.
+The real Stage 1 total is \IndexCaptures{}, and the real silver count is
+\SamplePages{}. A count of 13 indicates the synthetic fallback.
+\end{pointbox}
+
+\clearpage
+\section{Chronological code trace}\label{sec:code-trace}
+
+\subsection*{Where execution begins}
+The real-data build starts in \pathref{src/public_rw_index.py} when the
+crawl files are missing. With the verified files already on disk,
+execution begins in the \code{settings} cell of
+\pathref{notebooks/stage1-collect.ipynb}. A fresh checkout without the
+public sample can also run the practice pipeline. In that case Stage~1
+creates the input itself from 13 invented pages.
+
+\begin{lstlisting}
+Common Crawl CDXJ byte range -> public_rw_index.py -> full .rw Parquet
+    full index             -> Stage 1 counts and language CSVs -> Stage 4
+    full index + WARC host  -> public_warc_sample.py -> sample index + WARC
+    sample index + WARC    -> Stage 1 bronze -> Stage 2 silver -> Stage 3
+        Stage 3 graph + language agreement -> Stage 4 figures and answers
+        Stage 3 pages + duplicate groups   -> Stage 5 search and evaluation
+\end{lstlisting}
+
+Each notebook runs its own cells from top to bottom. A shared file on
+disk connects one notebook to the next. Stages~4 and~5 are separate
+branches after Stage~3, and Stage~4 also reads the Stage~1 CSV files.
+The notebooks contain the pipeline steps and their outputs. The Python
+modules contain reusable routines, such as the parser used by both the
+review cell and Spark workers.
+Names such as \code{counts-query} and \code{tidy} below are cell IDs
+stored in the notebook JSON. The function, variable, or heading beside
+an ID is also visible in Jupyter.
+
+\subsection*{Acquisition before Stage 1}
+\begin{enumerate}
+\item \textbf{Index entry point.} The script's \pathref{__main__} block
+reads the destination argument and calls \pathref{build_index(directory)}.
+That function calls \pathref{cached_index_block()} for the local compressed
+CDXJ block from the release's \pathref{cdx-00277.gz} shard. On a cache miss it calls
+\pathref{crawl_archive.fetch_archive_range()} with a file path, offset,
+and length. The shared helper requests the bytes from
+\pathref{data.commoncrawl.org} and checks the returned range and byte count.
+\item \textbf{Index construction.} \pathref{iter_rw_metadata()} decompresses
+the cached block and yields timestamps and JSON metadata for Rwanda URL
+keys. \pathref{build_index()} checks the host, success status, HTML type,
+and WARC path, then uses libpsl for the registered domain and DuckDB to
+write \pathref{rw-index.parquet}. The accompanying
+\pathref{index-provenance.json} records the source and selection.
+\item \textbf{Archive entry point.} \pathref{src/public_warc_sample.py}
+passes the full index to \pathref{collect_sample()}. \pathref{CANDIDATES_SQL}
+chooses one capture per domain, favors homepages, caps compressed record
+size, and gives each zone an ordered list with backups. The sampler calls
+\pathref{record_path()} for a reusable cache filename and
+\pathref{fetch_warc_record()} for missing bytes. That wrapper calls the same
+range helper. \pathref{iter_responses()} reads the WARC response to confirm
+the URL, UTC timestamp, and presence of HTML bytes. The sampler writes
+\pathref{sample-index.parquet} by joining successful archive coordinates
+back to the full index. Its \pathref{retrieval.csv} records attempts, and
+\pathref{sampling.json} records the selection settings and totals.
+\item \textbf{Digest evidence.} The sampler's \pathref{--verify-only}
+entry calls \pathref{verify_public_digests()}. It selects four successful
+records per zone from \pathref{retrieval.csv}, looks up their public digest
+through the cached CDXJ routines, and compares it with the WARC header and
+the saved payload's recalculated SHA-1. It writes
+\pathref{verification-public.csv}. Stage~1 later summarizes this file.
+\end{enumerate}
+
+\clearpage
+\subsection*{Stage 1 \enspace Index statistics and the first HTML table}
+\pathref{notebooks/stage1-collect.ipynb}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.15cm}Y@{}}
+\toprule
+\textbf{Cell in order} & \textbf{What runs and where its result goes}\\
+\midrule
+\code{settings}, \code{practice} &
+\pathref{PUBLIC_CRAWL} points to the local \IndexCrawl{} directory.
+\pathref{PRACTICE} depends on whether \pathref{sample/sample-index.parquet}
+exists. The practice cell writes \pathref{index.parquet} and
+\pathref{practice.warc.gz} from the invented pages only in practice mode.
+Both modes use the same later cells.\\
+\addlinespace
+\code{counts-query}, \code{count} &
+\pathref{ZONE_SQL} groups registered domains by suffix.
+\pathref{COUNTS_SQL} is executed by the next cell with DuckDB
+\pathref{read_parquet}. It reads the full index for counts by zone and
+grand totals, then writes \pathref{stage1/counts.csv} for Stage~4.\\
+\addlinespace
+\code{index-language} &
+\pathref{LANGUAGE_SQL} reuses \pathref{ZONE_SQL} and the same full index.
+It matches code aliases, counts distinct domains with each detected
+language, and divides by all eligible captures or domains in scope.
+\pathref{stage1/index_detected_language.csv} feeds the Stage~4 language
+figure. The HTML parser provides the declared languages at a later step.\\
+\addlinespace
+\code{archive} &
+The cell records the input paths in \pathref{stage1/crawl.json}.
+\pathref{crawl_archive.iter_responses()} wraps Warcio and yields a URL,
+capture time, HTTP charset, HTML bytes, and payload SHA-256 per response.
+DuckDB stages the payloads in batches and left joins them to the sample
+index on URL and capture time to the UTC second. A conflicting checksum
+group contributes no payload and missing matches remain observable.
+\pathref{stage1/bronze.parquet} is the Stage~2 input.\\
+\addlinespace
+\code{public-digests}, \code{verify} &
+The first cell reads the existing \pathref{verification-public.csv}.
+The second cell checks practice WARC offsets locally or, if
+\pathref{VERIFY_REMOTE} is enabled, fetches selected archive ranges and
+checks URL, time, and payload SHA-256 against bronze. The real run uses
+the public digest evidence with that remote option disabled.\\
+\bottomrule
+\end{tabularx}
+
+\begin{pointbox}{Why there are two Parquet indexes and a bronze file}
+The full index describes \IndexCaptures{} eligible captures. The sample
+index identifies the \SamplePages{} captures for which we have WARC
+files. Bronze joins those selected metadata rows to their HTML so that
+Spark can parse them as records with an explicit schema. The compressed
+archive files preserve the source material.
+\end{pointbox}
+
+\clearpage
+\subsection*{Stage 2 \enspace From bytes to fields}
+\pathref{notebooks/stage2-scrape.ipynb}
+
+\begin{lstlisting}
+bronze.parquet -> Spark bronze DataFrame
+  review cell -> parse_html(...) on selected rows in the driver
+  distributed cell -> mapPartitions(parse_partition)
+    parse_partition(row iterator) -> parse_html(...) for each row
+      decode_html(...) -> string and replacement flag
+      resolve_link(...) -> absolute URL and destination hostname
+  write cell -> silver/pages/ -> Stage 3 settings
+\end{lstlisting}
+
+\begin{enumerate}
+\item \textbf{Input and worker setup.} The \code{settings} cell selects the
+data directory and optional \pathref{BRONZE_PARQUET} override. The
+\code{bronze} cell creates the Spark session, reads the bronze table,
+checks for \pathref{url} and \pathref{html_bytes}, and ships
+\pathref{src/crawl_html.py} via \pathref{addPyFile()} so Python workers
+can import the same parser as the driver.
+\item \textbf{One shared parser.} \pathref{parse_html()} returns
+\pathref{title}, \pathref{text}, \pathref{declared_language}, \pathref{links},
+and \pathref{decode_replaced}. \pathref{decode_html()} chooses an encoding
+using the byte-order mark, HTTP charset or HTML declaration, then tries
+UTF-8 if the chosen encoding is unknown. A decoding failure for a known
+encoding uses replacement characters and sets the flag.
+\pathref{resolve_link()} uses \pathref{urljoin} and \pathref{urlsplit}
+to resolve HTTP(S) links. Links are collected before navigation is removed
+from the text. This leaves the graph able to use navigation destinations.
+\item \textbf{Two callers.} The \code{review} cell previews 30 rows at most,
+using \pathref{REVIEW_URLS} to select real pages. This is where manual
+comparison can use the same parser. The separate review sheet
+\pathref{data/real/manual/parser_review.csv} is a local human checklist.
+The \code{distributed} cell calls \pathref{parse_partition()} on
+each Spark partition, which yields the index metadata and parser outputs
+under the declared silver schema. Spark adds \pathref{link_count}.
+\item \textbf{Disk handoff.} The \code{write} cell writes
+\pathref{data/real/silver/pages/}, reads it back, and counts total pages,
+decoding replacements, and rows missing text. Stage~3 reads this Parquet
+directory. It receives extracted text and links plus capture metadata.
+The bytes and archive checksum remain in bronze.
+\end{enumerate}
+
+\clearpage
+\subsection*{Stage 3 \enspace One page table, three analyses}
+\pathref{notebooks/stage3-analyze.ipynb}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.25cm}Y@{}}
+\toprule
+\textbf{Cell} & \textbf{Operation and consumer}\\
+\midrule
+\code{settings}, \code{tidy} &
+Spark reads silver. \pathref{normalize_language()} harmonizes labels such
+as \code{eng} and \code{en}. The cell assigns a \pathref{page_id}, derives
+the zone from the registered domain, and builds \pathref{pages}. The
+eager local checkpoint fixes this working frame within the run so the
+later branches use the same page IDs.\\
+\addlinespace
+\code{language} &
+Uses the working pages to compute per-zone language shares and agreement.
+Agreement counts a declared code as matching when it appears in the
+detected array on a page with both labels. Stage~4 reads
+\pathref{language_agreement}; \pathref{language_share} retains the
+sample's distribution.\\
+\addlinespace
+\code{pairs} &
+Tokenizes body text and makes three-word shingles.
+\pathref{HashingTF} hashes shingle presence and \pathref{MinHashLSH}
+proposes similar pairs under the configured Jaccard distance.
+\pathref{save_plan()} writes the formatted Spark plan for the pair join.\\
+\addlinespace
+\code{groups} &
+Propagates the smallest page ID through the undirected links between
+matched pages until labels stabilize. Unpaired pages use their own IDs.
+\pathref{duplicate_groups} feeds Stage~5 so one near-duplicate group can
+occupy one result position. \pathref{duplicate_summary} records the
+number of groups and repeated copies.\\
+\addlinespace
+\code{graph} &
+Explodes extracted link hosts, matches the longest registered-domain
+suffix present among sampled vertices, and removes self-edges and
+duplicate edges. \pathref{edges} contains domain-to-domain links and
+\pathref{degree} counts outgoing links per source for PageRank.\\
+\addlinespace
+\code{pagerank} &
+Initializes equal rank, then calls \pathref{crawl_graph.rank_step()}
+12 times with damping \(0.85\). Each call divides the source rank by its
+out-degree, sums received contributions by destination, and redistributes
+dangling rank. \pathref{save_plan()} records one iteration's plan.\\
+\addlinespace
+\code{save} &
+Writes eight Parquet directories under \pathref{data/real/analysis/}.
+The saved \pathref{pages} table drops links after graph construction.
+Stage~4 reads \pathref{edges}, \pathref{pagerank}, and
+\pathref{language_agreement}. Stage~5 reads \pathref{pages} and
+\pathref{duplicate_groups}. Spark plans and timings document how the
+two expensive operations ran.\\
+\bottomrule
+\end{tabularx}
+
+\clearpage
+\subsection*{Stage 4 \enspace From query outputs to the report}
+\pathref{notebooks/stage4-report.ipynb}
+
+\minor{Functions shared by the three figure cells.}
+\pathref{read_analysis(name)} constructs the Parquet file pattern for
+a Stage~3 output. \pathref{table(sql, *paths)} executes the parameterized
+SQL in DuckDB and returns a pandas table. \pathref{show_figure(fig, name)}
+saves a Matplotlib PNG and displays it in the notebook.
+\pathref{percent()} formats shares for the written interpretation.
+
+\begin{tabularx}{\linewidth}{@{}p{1.8cm}YY@{}}
+\toprule
+\textbf{Cell} & \textbf{Reads} & \textbf{Writes and explains}\\
+\midrule
+\code{size} & Stage~1 \pathref{counts.csv} &
+\pathref{crawl-size.png} and the capture and registered-domain totals.\\
+\code{language} &
+Stage~1 \pathref{index_detected_language.csv}, Stage~3
+\pathref{language_agreement} &
+\pathref{kinyarwanda.png} from the full index and a comparison of
+declared and detected labels from the sample.\\
+\code{rank} &
+Stage~3 \pathref{edges} and \pathref{pagerank} &
+\pathref{pagerank.png}. The SQL counts incoming domains and compares
+that count with PageRank.\\
+\code{export} & The text variables and figure filenames from those cells &
+\pathref{answers.md}, with the three illustrations and interpretations.\\
+\bottomrule
+\end{tabularx}
+
+\minor{How the PDF deliverables use the evidence.}
+The generated Stage~4 files live in \pathref{data/real/report/}.
+The submission documents compile from \pathref{report/report.tex} and
+\pathref{report/beamer.tex}. They use prepared figures and Spark UI
+images in \pathref{report/figures/}, and the results macros in
+\pathref{report/index-results.tex} and \pathref{report/sample-results.tex}.
+Those macro files are shared by this guide as well. A fresh notebook
+run updates generated data files. Updating the LaTeX results or figures
+and rebuilding the PDFs is a separate handoff. The root
+\pathref{report.pdf} is the submission copy of the report PDF.
+
+\minor{Other files the group uses.}
+\pathref{requirements.txt} lists the Python packages for the notebooks,
+including the Jupyter widgets. \pathref{data/README.md} records the
+acquisition steps and data provenance. \pathref{.gitignore} keeps
+generated crawl data and local review files out of Git.
+\pathref{instructions/} contains the handouts, and
+\pathref{CONTRIBUTIONS.md} records the group members' work.
+
+\clearpage
+\subsection*{Stage 5 \enspace From page vectors to the search panel}
+\pathref{notebooks/stage5-search.ipynb}
+
+\begin{lstlisting}
+analysis/pages + analysis/duplicate_groups -> index cell -> indexed vectors
+Search button -> display_search_results() -> search(query, k)
+                                     search -> snippet() for each top result
+10 test queries -> queue cell -> same search(query, k=10) -> review_queue.csv
+judgments.csv + current queue -> score cell -> evaluation.csv
+\end{lstlisting}
+
+\begin{enumerate}
+\item \textbf{Reading and fitting.} \code{settings} selects the Stage~3
+input directories. The \code{index} cell joins pages and groups by
+\pathref{page_id}, combines title and text, and fits Spark's
+\pathref{RegexTokenizer}, \pathref{HashingTF}, and \pathref{IDF}
+pipeline. It writes \pathref{search/tfidf-model/} and the Parquet
+\pathref{search/vectors/}, then reads the vectors and norms as the
+cached \code{indexed} DataFrame.
+\item \textbf{Answering a query.} The \code{search} cell defines
+\pathref{search(query, k=10)}. It tokenizes the query, uses
+\pathref{term_frequency.indexOf()} to find the same feature buckets, and
+applies the fitted IDF weights. Its inner \pathref{cosine()} function
+scores vectors in Spark. A window keeps the top result per
+\pathref{group_id}, and the final order uses score, URL, and page ID.
+The driver collects the first \(k\) and calls \pathref{crawl_snippets.snippet()}
+for each result. The helper normalizes whitespace, masks obvious email
+and phone patterns, and centers a short preview around a query term
+when possible. The search score uses text similarity. PageRank is a
+separate analytical result.
+\item \textbf{Opening the live panel.} In \code{interactive-search},
+\pathref{search_button.on_click()} registers
+\pathref{display_search_results()}. Clicking the button passes the query
+and result limit to \pathref{search()} and displays title, address, and
+snippet. The notebook kernel searches the existing archive vectors.
+It makes no request to a live website.
+\item \textbf{Evaluating the same function.} The \code{queue} cell
+calls \pathref{search()} for every entry in \pathref{QUERIES}.
+\pathref{write_rows()} writes \pathref{review_queue.csv}. When
+\pathref{judgments.csv} is absent, the cell creates a blank copy for
+human review. The \code{score} cell's \pathref{review_key()} matches
+records by language, query, rank, and URL. \pathref{evaluation.csv}
+contains returned and judged counts, relevant results for complete
+queries, and the review status. Human labels are the remaining input
+for the relevance numbers in the submission.
+\end{enumerate}
+
+\clearpage
+\subsection*{One capture traced from the archive to a result}
+
+The recorded run returned \pathref{https://inkomane.rw/} first for
+\emph{akazi Rwanda}. The values below were checked against the saved
+index, Parquet outputs, and query queue. They show how the lookup keys
+change as the data moves through the project.
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}Y@{}}
+\toprule
+\textbf{Artifact} & \textbf{What connects it to the next step}\\
+\midrule
+Full and sample index &
+The registered domain is \pathref{inkomane.rw}. The capture timestamp is
+6 November 2026, 17:09:29 UTC. The index records a WARC file, byte
+offset 268,563,532, compressed length 3,548, and detected language
+\code{eng}. The sampler uses the archive coordinates for retrieval.\\
+\addlinespace
+Saved WARC &
+\pathref{record_path()} derives the local filename from the file name,
+offset, and length. The copy is under \pathref{sample/warc/}. The record's
+URL and timestamp let Stage~1 match it to the sample-index row.\\
+\addlinespace
+Bronze and silver &
+Bronze contains the URL, capture metadata, and 11,882 HTML bytes read
+from the archived response. This size is the extracted body. The
+earlier 3,548-byte length measures the compressed WARC record.
+Silver retains the URL and metadata and contains \code{en} as the
+declared language, four extracted links, and no decoding replacements.\\
+\addlinespace
+Stage~3 page and group &
+The page is in \emph{other .rw} and the normalized detected code is
+\code{en}. Its saved \pathref{page_id} and \pathref{group_id} were both 50
+in this run, so Stage~5 can associate the text with its duplicate group.
+These IDs are generated during analysis and may change on a rerun.\\
+\addlinespace
+Stage~5 vector and queue &
+The URL's vector is scored for the Kinyarwanda query
+\emph{akazi Rwanda}. The saved queue has the URL at rank 1, with a blank
+relevance label in the recorded run. The query language supplies the
+review category. The rank establishes retrieval order. Relevance comes
+from the group's review of the archived page.\\
+\bottomrule
+\end{tabularx}
+
+\begin{pointbox}{The handoff to check when an output is missing}
+Stage~1 depends on the local crawl inputs for the public run. Stage~2
+depends on bronze. Stage~3 depends on silver. The first place to check a
+missing Stage~4 graph figure is \pathref{analysis/pagerank/}; the first
+place to check an unavailable Stage~5 index is the pair of
+\pathref{analysis/pages/} and \pathref{analysis/duplicate_groups/} tables.
+An evaluation status of \code{pending} means the queue still needs
+matching human judgments for one or more returned results.
+\end{pointbox}
+
+\clearpage
+\section{Stage 1A \texorpdfstring{\enspace}{ }Deriving the public index}
+
+\minor{Input and source.}
+Common Crawl's CDXJ index stores capture metadata as lines with a
+sort-friendly URL key, a timestamp and JSON. The relevant compressed
+range came from \pathref{cdx-00277.gz} in \IndexCrawl{}. We read that
+range through the public HTTPS archive and processed the compressed
+block locally. The downloadable files made repeated calls to the live
+index API unnecessary. \cite{cdx,release}
+
+\minor{Code.}
+In \pathref{src/public_rw_index.py}, \code{cached\_index\_block()} reads
+the cached bytes or downloads the specified range. \code{iter\_rw\_metadata()}
+selects CDXJ lines whose sort keys begin with the Rwanda suffix.
+\code{build\_index()} parses the URL host, checks that it ends in
+\texttt{.rw}, retains status~200 HTML or XHTML captures pointing to WARC
+files, converts timestamps to UTC and uses libpsl to find registered
+domains. It writes \pathref{rw-index.parquet} and \pathref{index-provenance.json}.
+We rebuilt the Parquet from the cached source and checked equality with
+the local working index in both directions using \code{EXCEPT ALL}.
+
+\minor{Counting logic.}
+The \code{counts-query} cell in Stage 1 lowercases and trims the domains,
+classifies each using its suffix, and counts rows and distinct domains.
+\code{GROUPING SETS} produces both the zone rows and the grand total.
+DuckDB reads the needed Parquet columns for these aggregates. One URL may
+have multiple captures. A registered domain can also contain multiple
+hosts, such as two subdomains of the same organization.
+
+\begin{table}[htbp]
+\centering
+\caption{Stage 1 counts from the full public Parquet index.}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Zone & Successful HTML captures & Registered domains\\
+\midrule
+\IndexZoneRows
+\midrule
+Total & \IndexCaptures & \IndexDomains\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\minor{Finding.}
+Other \texttt{.rw} accounts for about 61.1\% of the indexed captures.
+Business is the next largest zone by capture count. The source contained
+120,027 relevant \texttt{.rw} metadata records before our status and
+HTML filters. The count of \IndexCaptures{} describes the eligible
+records in this release under those filters. Discovery, access rules and
+repeated capture affect what appears in the index.
+
+\pathref{data/real/stage1/counts.csv} is the flat result table. The index
+and provenance file live under \pathref{data/commoncrawl/CC-MAIN-2026-47/}.
+
+\clearpage
+\section{Stage 1B \texorpdfstring{\enspace}{ }Sampling and verifying the WARC records}
+
+\minor{Selection.}
+\pathref{src/public_warc_sample.py} uses \code{CANDIDATES\_SQL} to pick
+one candidate per registered domain. Its sort prefers a homepage and
+then a recent eligible capture. After applying a 256 KiB compressed
+record limit, it orders domains by a stable MD5 hash within each zone
+and keeps up to six backup candidates beyond the 20-page target. We got
+20 successful captures in each of the five zones. The retrieval log
+contains 25 HTTP~503 responses and one empty payload among unsuccessful
+attempts. Backup choices and remote availability can affect a rerun.
+
+\minor{Why sample.}
+The full index gives broad coverage for index-level statistics. The
+balanced sample gives each zone enough pages to exercise HTML parsing
+and lets the group inspect examples and search results. Homepages and
+smaller WARC records are favored. The sample therefore has a different
+composition from the index and supports a sample-level link graph.
+
+\minor{Range request.}
+\code{fetch\_warc\_record()} in \pathref{src/crawl_archive.py} uses the file
+name, offset and compressed length from the index. For example, an offset
+of 1,000 and length of 400 produces the inclusive request interval
+\code{bytes=1000-1399}. The fetcher expects HTTP~206, validates the returned
+range and length, identifies the group in the User-Agent, and pauses
+one second between requests. Validated records are stored under a
+filename derived from their archive coordinates and reused on reruns.
+
+\begin{pointbox}{Two verification levels}
+All 100 successful downloads passed the URL, UTC timestamp and archived
+length checks. For a separate set of four records per zone,
+\code{verify\_public\_digests()} compared the SHA-1 digest published in CDXJ,
+the WARC payload digest, and the digest recalculated from the saved HTTP
+body. All 20 matched. The comparison reference was public Common Crawl
+metadata. Lecturer-provided archive copies were unavailable for this run.
+\end{pointbox}
+
+\minor{Bronze output.}
+The Stage 1 notebook batches extracted payloads into a temporary
+DuckDB table. It joins sample rows on URL and capture time in UTC, keeps
+unmatched index rows visible and excludes conflicting payload digests
+for the same key from the join. The real run paired 100 of 100 sample
+rows with HTML. The original compressed WARC responses remain in
+\pathref{sample/warc/}. The joined \pathref{data/real/stage1/bronze.parquet}
+contains sample metadata, HTML bytes and checksum.
+
+See \pathref{sample/retrieval.csv}, \pathref{sample/sampling.json}, and
+\pathref{sample/verification-public.csv} under the local crawl directory
+for the exact sample and checks.
+
+\clearpage
+\section{Stage 2 \texorpdfstring{\enspace}{ }Turning HTML into a silver page table}
+
+\minor{Decoding.}
+\code{decode\_html()} in \pathref{src/crawl_html.py} checks a byte-order
+mark, then the HTTP charset or early HTML charset declaration, then
+falls back to UTF-8. It first attempts strict decoding and records whether
+decoding required replacement characters. The real run produced 100
+silver rows, with no missing HTML or decoding replacements. A clean
+decode checks encoding and still leaves parser quality to be reviewed.
+
+\minor{Parsing.}
+\code{parse\_html()} uses Beautiful Soup to extract the title and the
+\code{lang} attribute on the HTML element. It resolves outgoing anchor
+and area links using the page URL or a valid HTML base URL. Links are
+captured before navigation is removed from body text so navigational
+links can still contribute to the graph. The parser then removes matching
+head, script, style, template, navigation and hidden elements, and
+normalizes whitespace in the visible text.
+
+\begin{lstlisting}[language=HTML]
+<!-- Small illustration of the parser behavior -->
+<html lang="rw">
+  <head><title>Urugero</title></head>
+  <body>
+    <nav><a href="/contact">Contact</a></nav>
+    <p>Muraho.</p>
+  </body>
+</html>
+\end{lstlisting}
+
+For a page at \pathref{https://example.rw/news/story}, the parser returns
+the title \emph{Urugero}, the declared code \code{rw}, the body text
+\emph{Muraho.}, and the absolute link
+\pathref{https://example.rw/contact} with host \pathref{example.rw}.
+Pure fragments and non-HTTP(S) links are skipped.
+
+\minor{Spark execution.}
+Stage 2 ships the parser module to Spark workers, reads bronze and
+applies \code{parse\_partition()} with \code{mapPartitions}. The explicit
+schema stores link entries as structs of URL and host, retains index
+metadata, and appends the title, text, declared language and decoding
+flag. \code{link\_count} is the size of the extracted links array.
+Workers process partitions of the input, and the driver writes
+the distributed result to \pathref{data/real/silver/pages/}.
+
+\begin{pointbox}{How to defend the design}
+HTML structure gives a practical text and link extraction rule and
+supports archive-only processing. The parser does not render JavaScript
+or apply a site's full CSS. Some boilerplate can remain, and some
+browser-visible content may be absent. The 30-page manual review checks
+the practical effect on sampled pages.
+\end{pointbox}
+
+\clearpage
+\section{Stage 3A \texorpdfstring{\enspace}{ }Language analysis and denominators}
+
+Stage 1 computes detected-language totals on all eligible index captures.
+Its \code{index-language} cell splits detected codes into tokens and
+matches aliases for Kinyarwanda, English, French and Swahili. Stage 3
+normalizes detected and declared values on the 100 silver rows and
+computes agreement on those records that have both labels. Stage 4 reads
+the full-index counts and the sample agreement as separate inputs.
+
+\begin{align*}
+\text{Capture share}
+ &= \frac{\text{captures tagged with the language}}{\text{all captures in scope}},\\
+\text{Domain share}
+ &= \frac{\text{registered domains with any capture tagged with the language}}
+         {\text{all registered domains in scope}} .
+\end{align*}
+
+A multilingual capture can count once for each language it carries. A
+domain counts once per language, even if many of its archived pages
+carry the tag. Unknown detections stay in the denominator. Thus the
+language shares can overlap. The domain measure answers whether there is
+any captured evidence of the language on that domain.
+
+\begin{table}[htbp]
+\centering
+\caption{Detected-language results across the full 97,423-capture index.}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Language & Captures & Capture share & Domains & Domain share\\
+\midrule
+Kinyarwanda & 32,981 & 33.9\% & 352 & 40.7\%\\
+English & 89,100 & 91.5\% & 819 & 94.7\%\\
+French & 4,289 & 4.4\% & 95 & 11.0\%\\
+Swahili & 79 & 0.08\% & 18 & 2.1\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{center}
+\includegraphics[width=0.82\linewidth]{figures/public-language-share.pdf}\\[-0.1em]
+{\small Detected Kinyarwanda shares by zone in the full index.}
+\end{center}
+
+\minor{Interpretation.}
+Among government, education and business, the Kinyarwanda capture shares
+were 11.2\%, 34.1\% and 23.7\%, respectively. In the sample, 91 pages
+declared a language, 95 had at least one detection, and 87 had both.
+The declared language appeared in the detected set for \SampleLanguageAgreement{}
+of these pages. HTML declarations and Common Crawl tags can each be
+imperfect descriptions of page content. This agreement describes the
+available labels on the sample.
+
+\clearpage
+\section{Stage 3B \texorpdfstring{\enspace}{ }Near-duplicates and Spark evidence}
+
+\subsection*{How the notebook finds similar pages}
+The \code{pairs} cell in Stage 3 tokenizes text into words and uses
+\code{NGram(n=3)} to form adjacent three-word shingles. With
+\code{HashingTF(binary=True)}, each page becomes a sparse set of occupied
+hash buckets. For sets \(A\) and \(B\), the Jaccard similarity is
+\(\lvert A\cap B\rvert/\lvert A\cup B\rvert\) and the distance is one
+minus that similarity. For example, four shared shingles in a union
+of five give similarity 0.80 and distance 0.20. \cite{sparkfeatures}
+
+Spark's \code{MinHashLSH} uses five hash tables and seed~7 to generate
+candidate pairs. The join uses a distance cutoff of 0.30, derived from
+the 0.70 similarity threshold. The notebook drops self-pairs and the
+second orientation by requiring \code{src < dst}. Text with too few
+tokens yields no shingles and is kept out of the MinHash fit. The
+\code{groups} cell starts with each page's own label and repeatedly
+propagates the smallest label across each accepted pair until the
+labels stop changing. Pages in the same connected component get a
+common group ID. Pages without a candidate edge keep their own ID.
+
+\begin{pointbox}{Finding and limitation}
+The 100 sampled pages formed 99 groups. One group contained two pages,
+so there was one excess copy, or 1.0\% of the sample. Group membership
+can be transitive. The similarity join is approximate, and occupied
+hash buckets can collide. The estimate depends on what the parser keeps,
+the choice of shingles, and the distance cutoff.
+\end{pointbox}
+
+\subsection*{What was measured}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}rY@{}}
+\toprule
+\textbf{Measured work} & \textbf{Elapsed} & \textbf{Plan evidence}\\
+\midrule
+MinHash and grouping & \SampleMinHashTime &
+The candidate join plan includes a broadcast hash join and exchanges. The elapsed time also covers connected-component grouping.\\
+Twelve PageRank rounds & \SamplePageRankTime &
+One iteration plan includes joins and aggregate exchanges. The elapsed time includes the top-rank display.\\
+\bottomrule
+\end{tabularx}
+
+These are local wall times from one Spark 4.3.0 run with two local task
+threads. The compressed WARC inputs occupied \SampleWarcSize{} and the
+silver Parquet occupied \SampleSilverSize{}. These sizes describe two
+different representations of the sample. The saved plan files and
+\pathref{spark-timings.json} are under \pathref{data/real/analysis/}.
+The screenshots \pathref{spark-minhash.png} and \pathref{spark-pagerank.png}
+are under \pathref{report/figures/}.
+
+\clearpage
+\section{Stage 3C \texorpdfstring{\enspace}{ }Building and ranking the link graph}
+
+\minor{Graph construction.}
+Stage 3 starts with the registered domains observed in the HTML sample.
+It expands each parsed outgoing link, keeps \texttt{.rw} hosts, and maps
+a host to the longest matching registered-domain suffix available among
+those vertices. It removes self-links and deduplicates ordered domain
+pairs. For example, two links from A to B yield one A-to-B edge. The
+graph includes sampled domains with no observed outgoing edges.
+
+\minor{PageRank update.}
+\code{rank\_step()} in \pathref{src/crawl_graph.py} uses the current
+ranks and the outgoing degree to split each source's score across its
+destinations. Contributions are summed at each destination. The code
+redistributes all rank from dangling vertices uniformly and adds a
+uniform teleportation term. With \(N\) vertices, \(d=0.85\), and
+dangling mass \(D_t\), the update is
+\[
+p_{t+1}(v)=\frac{1-d}{N}+
+ d\left(\sum_{u\to v}\frac{p_t(u)}{\operatorname{outdeg}(u)}
+   + \frac{D_t}{N}\right),
+\qquad
+D_t = \sum_{u:\operatorname{outdeg}(u)=0}p_t(u).
+\]
+The run starts each vertex at \(1/N\) and performs 12 iterations.
+Local checkpoints materialize iteration outputs and keep the execution
+lineage from growing across all rounds. The rank sum was approximately
+1.000 in the sample run.
+
+\begin{center}
+\includegraphics[width=0.88\linewidth]{figures/public-pagerank.pdf}\\[-0.2em]
+{\small Six highest PageRank scores in the observed sample graph.}
+\end{center}
+
+\minor{Finding.}
+The sample graph has 100 domains and \SampleEdges{} directed edges.
+\TopRankDomain{} had the highest PageRank, approximately 0.0241. Eight
+domains tied for the largest incoming-edge count, and PageRank
+distinguished them because outgoing degree and source rank affect each
+contribution.
+
+\begin{pointbox}{What this rank describes}
+The graph only observes links between the sampled domains. Links to
+unsampled targets fall outside its vertex set. Equal zone quotas and
+one archived page per domain give limited visibility into large sites
+and hidden navigation. A different or larger archive sample could
+change the ranking.
+\end{pointbox}
+
+\clearpage
+\section{Stage 4 \texorpdfstring{\enspace}{ }Turning outputs into defensible answers}
+
+Stage 4 reads derived tables and connects each question to the
+appropriate input. It loads full-index capture counts and detected-language
+shares from Stage 1, and sample agreement and PageRank from Stage 3.
+It exports the three figures and the corresponding interpretations
+under \pathref{data/real/report/}. The assignment report uses the same
+measured results and the shared figure files in \pathref{report/figures/}.
+
+\begin{tabularx}{\linewidth}{@{}p{2.5cm}YY@{}}
+\toprule
+\textbf{Question} & \textbf{Evidence and answer} & \textbf{Qualification to state}\\
+\midrule
+How large was it? &
+\pathref{counts.csv} gives \IndexCaptures{} eligible captures and
+\IndexDomains{} registered domains. Other \texttt{.rw} had the most captures. &
+A capture is a crawl record. Coverage, repeated captures, and our
+status and content filters affect totals.\\
+How much Kinyarwanda? &
+\pathref{index_detected_language.csv} gives \IndexKinPageShare{} of
+captures and \IndexKinDomainShare{} of domains under the counting rules. &
+Detection is a metadata label. The declared/detected agreement check
+uses only the HTML sample and available labels.\\
+Who was central? &
+\pathref{analysis/pagerank/} ranks \TopRankDomain{} first. &
+The estimate is for the 100 sampled domains and the eight edges observed
+between them.\\
+\bottomrule
+\end{tabularx}
+
+\subsection*{How to explain the Spark evidence}
+\code{explain(mode="formatted")} shows the operators Spark planned for
+the MinHash candidate join and one PageRank iteration. An exchange
+moves data across partitions. A broadcast join ships a small side to
+workers. The UI captures show individual completed jobs inside each
+measured group. The wall times on the previous pages cover notebook
+work across multiple jobs, so the values serve different purposes.
+
+\begin{center}
+\includegraphics[width=0.47\linewidth]{figures/spark-minhash.png}\hfill
+\includegraphics[width=0.47\linewidth]{figures/spark-pagerank.png}\\
+{\small Spark UI job details for the MinHash and PageRank groups.}
+\end{center}
+
+\subsection*{What changes with 100 times more data}
+Partitioned parsing remains useful. MinHash can generate a large
+candidate set when common site templates produce skewed buckets.
+Profile the exchanges, shuffle size and spill before choosing
+partitions or filtering template-heavy buckets. PageRank repeats
+graph joins and aggregates, so checkpointing and the edge distribution
+matter. Each current search scans the indexed vectors. An inverted
+index becomes worth testing if the corpus or query load grows.
+
+\clearpage
+\section{Stage 5A \texorpdfstring{\enspace}{ }How search ranks and returns pages}
+
+\minor{Indexing.}
+Stage 5 joins the page table with near-duplicate group IDs and combines
+title and text into a document. \code{RegexTokenizer} splits on
+characters outside Unicode letters and numbers. \code{HashingTF} maps
+tokens to \(2^{18}\) buckets and counts frequencies. \code{IDF} is fit
+on the document collection to reduce the weight of ubiquitous buckets.
+With \(N\) documents and bucket \(b\), the weight is
+\[
+w_{b,d} = \operatorname{TF}(b,d)
+   \log\left(\frac{N+1}{\operatorname{DF}(b)+1}\right).
+\]
+Using sparse hashed vectors gives a simple bounded feature space, with
+possible collisions between different terms. \cite{sparkfeatures}
+
+\minor{Query scoring.}
+\code{search(query, k=10)} applies the same tokenizer, bucket function
+and fitted IDF weights to the query. It scores each nonzero document
+vector by cosine similarity,
+\[
+\operatorname{score}(q,d)=\frac{\mathbf w_q\cdot\mathbf w_d}
+                                {\lVert\mathbf w_q\rVert_2\,
+                                 \lVert\mathbf w_d\rVert_2}.
+\]
+The code discards zero scores. A Spark window keeps the best match per
+duplicate group. It sorts the surviving rows by score, URL and page ID
+before returning up to \(k\) records. Each dictionary contains a title,
+URL and short snippet. Blank queries return an empty list. The snippet
+helper centers a preview around an early query hit where possible and
+masks obvious email and phone patterns. The submitted notebooks omit
+saved page previews.
+
+\begin{lstlisting}[language=Python]
+# The example uses the index fitted in Stage 5.
+hits = search("akazi Rwanda", k=10)
+[(hit["title"], hit["url"]) for hit in hits[:3]]
+\end{lstlisting}
+
+\begin{pointbox}{Why the search score uses text similarity}
+The sample link graph contains only eight inter-domain edges.
+PageRank is useful for answering the graph question, while using
+those sparse ranks as a search boost would add an untested source of
+ranking bias. The prototype uses the same text-only scoring rule for
+all queries. Human judgments can inform a later comparison.
+\end{pointbox}
+
+\minor{Saved artifacts.}
+\pathref{data/real/search/tfidf-model/} contains the fitted pipeline,
+and \pathref{data/real/search/vectors/} contains the indexed page
+vectors and norms. The query results come from the \SamplePages{} parsed pages
+and respect their group boundaries.
+
+\clearpage
+\section{Stage 5B \texorpdfstring{\enspace}{ }Evaluation and manual evidence}
+
+\begin{table}[htbp]
+\centering
+\caption{Returned results from the ten-query run. Relevance judgments are pending.}
+\begin{tabularx}{\linewidth}{@{}lYr@{}}
+\toprule
+Language & Query & Returned\\
+\midrule
+Kinyarwanda & \emph{gusaba pasiporo} & 1\\
+Kinyarwanda & \emph{amashuri buruse} & 0\\
+Kinyarwanda & \emph{ibiciro ikawa} & 0\\
+Kinyarwanda & \emph{akazi Rwanda} & 10\\
+Kinyarwanda & \emph{amakuru ubuhinzi} & 1\\
+English & \emph{public health services} & 10\\
+English & \emph{university application requirements} & 10\\
+English & \emph{coffee prices} & 3\\
+English & \emph{bus timetable} & 2\\
+English & \emph{community events} & 10\\
+\midrule
+& Total & \SampleSearchHits{}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\minor{How to judge a result.}
+Use the query's intent, the title, and the archived page as context.
+For example, a result for \emph{akazi Rwanda} should actually help
+someone find jobs in Rwanda. Mark \code{1} for relevant and \code{0}
+for irrelevant in the \code{relevant} column of
+\pathref{data/real/search/judgments.csv}. Keep the query, URL and rank
+columns intact. When the group finishes, rerun the Stage 5 scoring cell,
+which joins labels by language, query, rank and URL and writes
+\pathref{evaluation.csv}. The two zero-hit queries have no returned
+rows to label and a count of zero. The 47 returned hits are the
+review workload. Their count alone measures retrieval volume.
+
+\minor{How to check the parser.}
+\pathref{data/real/manual/parser_review.csv} has 30 pages, six per zone.
+Open the Stage 2 review cell for the relevant URLs. Compare each
+archived page with its extracted title, text, declared language and
+links. Enter findings in \code{title\_ok}, \code{text\_ok},
+\code{language\_ok}, \code{links\_ok} and \code{notes}. Explain ambiguous
+or missing fields. Keep the raw HTML and identifying excerpts in
+local files.
+
+\minor{Before submission.}
+Record each member's actual work in \pathref{CONTRIBUTIONS.md},
+incorporate the completed relevance and parser results in the
+assignment report, and confirm the README includes the course-required
+AI-use disclosure. \cite{instructions}
+
+\clearpage
+\section{Rerun and demo procedure}
+
+\begin{enumerate}[label=\textbf{\arabic*.}]
+\item \textbf{Prepare the environment.} Start in the repository root.
+Use the pinned dependencies in \pathref{requirements.txt}, a Python 3.11
+environment and a Java runtime supported by the pinned PySpark version.
+The Linux public-index builder uses libpsl.
+\begin{lstlisting}[language=bash]
+python -m pip install -r requirements.txt
+\end{lstlisting}
+
+\item \textbf{Prepare the public inputs if this machine lacks them.}
+The index block and WARC files stay under the ignored data directory.
+If your group already has the verified sample and wants the exact same
+results, use that local copy and its retrieval log.
+\begin{lstlisting}[language=bash]
+crawl=data/commoncrawl/CC-MAIN-2026-47
+python src/public_rw_index.py "$crawl"
+python src/public_warc_sample.py "$crawl/rw-index.parquet" "$crawl/sample"
+python src/public_warc_sample.py "$crawl/rw-index.parquet" "$crawl/sample" --verify-only
+\end{lstlisting}
+
+\item \textbf{Run the notebooks in order.} Launch Jupyter from the root.
+Open Stages 1 through 5 and use \emph{Run All} in each. Stage 1 checks
+the release and writes bronze. Stage 2 writes silver. Stage 3 saves
+the tables and physical plans. Stage 4 builds the figures. Stage 5 fits
+the search index and produces the query review queue. Re-running
+changes generated results. Keep a copy of any completed judgments,
+especially when a different archive sample changes the result list.
+\begin{lstlisting}[language=bash]
+jupyter notebook
+\end{lstlisting}
+
+\item \textbf{Live demo.} The demo uses the Stage 1 counts, the Stage 3
+PageRank output and the Stage 5 interactive search panel. The panel appears
+in the running Jupyter notebook after the index and search cells. A query
+such as \emph{akazi Rwanda} demonstrates the titles, URLs and snippets.
+The Spark UI captures and \code{explain()} files show how Spark ran the
+heavy operations.
+
+\item \textbf{Rebuild the assignment documents after manual review.}
+Update the findings in the LaTeX source, then run each LaTeX build twice
+from \pathref{report/}. Copy the rebuilt report to the root.
+\begin{lstlisting}[language=bash]
+cd report
+pdflatex -halt-on-error report.tex
+pdflatex -halt-on-error beamer.tex
+cp report.pdf ../report.pdf
+\end{lstlisting}
+\end{enumerate}
+
+\begin{pointbox}{If the meeting demo needs a quick start}
+Use the saved real-data outputs already in the notebooks. The real setup
+selects the sample only when its local index is present. Verify the
+reported scope before presenting fresh outputs on another machine.
+\end{pointbox}
+
+\clearpage
+\section{What to say in the group walkthrough}
+
+\subsection*{Three-minute rehearsal}
+\begin{tabularx}{\linewidth}{@{}p{2.4cm}Y@{}}
+\toprule
+\textbf{Time} & \textbf{What to say and show}\\
+\midrule
+0:00--0:30 &
+Our project measures the captured Rwandan web and searches archived pages. We rebuilt a \texttt{.rw} index from the public November release and selected 100 WARC captures for HTML work. Show the index-versus-WARC distinction.\\
+0:30--1:05 &
+Stage 1 counted \IndexCaptures{} captures and \IndexDomains{} domains. Our 20 public digest checks matched. Stage 2 parsed all 100 archived responses with Spark. Show the real counts and silver result.\\
+1:05--1:55 &
+The full index gave \IndexKinPageShare{} of captures tagged Kinyarwanda. Stage 3 found one extra duplicate copy. PageRank led with \TopRankDomain{} in a graph of eight observed inter-domain edges. Explain why the rank is sample-specific.\\
+1:55--2:35 &
+Stage 5 indexes cleaned titles and body text, ranks by cosine similarity, and keeps one result per near-duplicate group. The live panel demonstrates one query.\\
+2:35--3:00 &
+All five stages ran on real data. The group owns the parser checks, relevance judgments and final contribution notes. Close with the difference between automated verification and manual evidence.\\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Questions to practice}
+\textbf{What happened when the course archive package was unavailable?}
+We used public files from one recorded release. The Parquet captures
+and sampled WARC responses share that release's URLs, times and archive
+offsets. We compared 20 digest values with the published CDXJ metadata
+and recomputed the digest from each stored response.
+
+\textbf{Why do we have both 97,423 and 100?}
+The first number is the count of eligible index rows. The second is the
+HTML sample we fetched and parsed. The full index supports the size
+and language-tag estimates. The sample supports the graph and search.
+
+\textbf{What does the 33.9\% actually mean?}
+It is the share of eligible index captures tagged Kinyarwanda, counting
+multilingual captures in every matching language. The share of
+registered domains with any such capture is 40.7\%.
+
+\textbf{Why did RISA rank first with only eight links in the entire graph?}
+PageRank weighs incoming links by their sources' current scores and
+outgoing degree. The sparse graph records only links we could observe
+between the sampled domains, so the result describes that exact graph.
+
+\clearpage
+\section{Code defense and conclusions}
+
+\textbf{Why MinHash?}
+Comparing every document pair gets expensive as the collection grows.
+MinHash proposes candidate pairs using compressed representations of
+shingle sets. The threshold removes low-similarity pairs, and connected
+components convert pair evidence into a group for search.
+
+\textbf{Why put the parser in Spark?}
+The required unit of work is a page, and parsing pages can be distributed.
+\code{mapPartitions} applies the same reusable function to partitions,
+and the explicit schema lets Spark write the results directly to
+Parquet. Notebook code still controls inputs, transformations and
+outputs.
+
+\textbf{How would the work scale?}
+Use the saved plans and the Spark UI to measure shuffle and spill.
+Focus first on skew in candidate generation and repeated graph joins.
+The two-thread local timings give a starting point for comparison.
+They are specific to the measured job scope and the sample.
+
+\textbf{Does 47 mean search is good?}
+It tells us how many entries were retrieved across ten queries.
+The decisive check is how many retrieved pages a human judges relevant
+for each query. Two queries returned zero pages. The score workflow
+captures the shortfall and the human labels separately.
+
+\begin{pointbox}{Conclusion to repeat in the presentation}
+The public index gives reproducible counts for the release and a
+measurable difference in detected Kinyarwanda by zone. The archived
+sample demonstrates the HTML, Spark and search pipeline on real
+pages. Eight observed domain edges make PageRank a sample-level finding.
+The remaining group work is the 30 parser checks, manual relevance
+judgments, and accurate contribution notes.
+\end{pointbox}
+
+\subsection*{Source and evidence pointers}
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1pt}
+\bibitem{brief} AIMS Rwanda. \emph{Assignment 2, Project 1. The Rwandan web}.
+Repository copy \pathref{instructions/A2_01_rwandan-web.pdf}.
+\bibitem{instructions} AIMS Rwanda. \emph{Assignment 2. Instructions for all groups}.
+Repository copy \pathref{instructions/Instructions-for_-all-groups.pdf}.
+\bibitem{release} Common Crawl. \emph{November 2026 Crawl Archive Now Available}.
+\href{https://blog.commoncrawl.org/blog/november-2026-crawl-archive-now-available}{Release description}.
+\bibitem{cdx} Common Crawl. \emph{CDXJ Index}.
+\href{https://www.commoncrawl.org/cdxj-index}{Index and WARC-range documentation}.
+\bibitem{sparkfeatures} Apache Spark. \emph{Extracting, transforming and selecting features}.
+\href{https://spark.apache.org/docs/latest/ml-features.html}{MLlib feature documentation}.
+\end{thebibliography}
+\end{document}

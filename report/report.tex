@@ -1,0 +1,305 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{fancyhdr}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{AIMSRed}{RGB}{125,35,42}
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small AIMS Rwanda}
+\fancyhead[R]{\small Big Data Analytics with Python}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\arraystretch}{1.15}
+\hypersetup{pdftitle={The Rwandan web}, pdfauthor={AIMS Rwanda Group 7}}
+\input{sample-results}
+\input{index-results}
+
+\begin{document}
+
+\thispagestyle{plain}
+\begin{center}
+{\Large\textbf{African Institute for Mathematical Sciences}}\\[0.15cm]
+{\Large\textbf{AIMS Rwanda}}
+\end{center}
+
+\noindent\rule{\textwidth}{1.5pt}\\[0.25cm]
+\textbf{Group 7}\hfill\textbf{Assignment 2}\\[0.15cm]
+Course \textbf{Big Data Analytics with Python}\hfill
+Contact \texttt{david.wogute@aims.ac.rw}\\[0.15cm]
+\noindent\rule{\textwidth}{0.6pt}
+
+\begin{center}
+{\LARGE\bfseries\color{AIMSRed} The Rwandan web}\\[0.2cm]
+{\large A Common Crawl analysis and search prototype}\\[0.2cm]
+{\small\bfseries Public crawl results and WARC sample analysis}
+\end{center}
+
+\noindent
+\begin{tabularx}{\textwidth}{@{}XX@{}}
+Wogute David Samuel & Phiri Precious NANGUNU\\
+Antonio Ny Toky Randrianirina & Uwase Irakoze Carine\\
+NDAHIRIWE Moise & \\
+\end{tabularx}
+
+\section{Project scope}
+
+We designed this analysis around one monthly Common Crawl release of
+\texttt{.rw} websites. We studied three questions.
+How were captures and registered domains distributed across zones? How
+often was Kinyarwanda detected? Which domains were central in the observed
+link graph? We also built a search prototype for the archived pages. The
+scope follows the Project~1 brief and the instructions for all groups
+\cite{brief,instructions}.
+
+\paragraph{Data for this analysis.}
+We derived our working \texttt{.rw} index from the public November 2026
+Common Crawl release, \IndexCrawl{} \cite{release}. We selected
+successful HTML and XHTML captures from its downloadable CDXJ index
+blocks, computed registered domains with libpsl, and wrote
+\IndexCaptures{} captures across \IndexDomains{} domains to Parquet.
+We used the full index for capture counts and detected languages. For
+analysis requiring HTML, we retrieved \SamplePages{} archived pages,
+with 20 distinct domains from each of the five zones.
+
+\paragraph{Index and archive records.}
+The Common Crawl URL index contains page addresses, registered domains,
+capture times, detected language codes, and offsets into compressed WARC
+files. The archive supplies the response payload needed for HTML parsing.
+The byte offset and record length let the verification step request one
+capture at a time \cite{urlindex,warc}.
+
+\clearpage
+\section{Collection and processing}
+
+\subsection{Stage 1. Collection and archive verification}
+
+We counted index rows and distinct registered domains with DuckDB in the
+\texttt{gov.rw}, \texttt{ac.rw}, \texttt{co.rw}, \texttt{org.rw}, and
+other \texttt{.rw} zones. Each index row represented one page capture.
+Subdomains sharing a registered domain counted as one domain. We matched
+WARC responses to the index by URL and UTC capture second, preserved the
+raw archive, and wrote a bronze Parquet table with index metadata and
+HTML payloads. Missing or ambiguous matches were represented by null payloads.
+
+We selected one capture per domain, favoring homepages among archived
+records of at most 256 KiB. Domains were ordered by a stable MD5 hash
+within each zone. We kept a retrieval log and checked each response's
+byte length, URL and UTC timestamp. For \VerifiedDigests{} records
+(four per zone), we also compared the public CDXJ digest with both
+the WARC header and the SHA-1 digest we recomputed from the stored
+payload. All \VerifiedDigests{} matched. Lecturer-provided reference
+copies were unavailable for a separate comparison.
+
+\subsection{Stage 2. Archived HTML and the silver table}
+
+We used Beautiful Soup to extract titles, visible text, declared HTML
+languages, and outgoing HTTP(S) links. We resolved relative links against
+the page URL or its HTML base URL. We retained navigation links for
+graph analysis and excluded navigation, scripts, styles, and hidden
+markup from the text. When strict decoding failed, we used replacement
+characters. Spark applied the parser through \texttt{mapPartitions} and
+wrote the silver Parquet table.
+
+The silver table retained \SamplePages{} archived pages. Strict
+decoding required character replacement in \SampleReplacements{} pages.
+We prepared a 30-page checklist spanning the five zones for the manual
+comparison of titles, text, declared language and links.
+
+\subsection{Stage 3. Spark analysis}
+
+Our analysis table retained each capture's URL, domain, zone, title, text,
+declared and detected languages, and link count. We represented each
+page's text as a set of three-word shingles. Spark MinHash proposed
+near-duplicate candidates. We linked pairs above an estimated Jaccard
+similarity of 0.70 and used connected components to group chains of
+related pages. Pages too short to form a shingle remained separate.
+
+We built a graph with one directed edge per pair of distinct, observed
+registered \texttt{.rw} domains. We matched each destination hostname to
+the longest registered-domain suffix in the sample. PageRank distributed
+each node's score across its outgoing links, redistributed the score from
+domains with no outgoing edges, and included a random-jump term. The
+sample run used damping 0.85 and 12 iterations \cite{notes}.
+
+\clearpage
+\section{Stage 4. Research questions}
+
+\subsection{Crawl size and domain distribution}
+
+\begin{table}[htbp]
+\centering
+\caption{Successful HTML captures and registered domains in the self-derived
+\texttt{.rw} index for November 2026.}
+\label{tab:size}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Zone & Captures & Domains\\
+\midrule
+\IndexZoneRows
+\midrule
+Total & \IndexCaptures & \IndexDomains\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Other \texttt{.rw} accounted for 59{,}544 captures, or 61.1\% of those in
+the index (Table~\ref{tab:size}). Business was the next largest zone,
+with 23{,}637 captures from 64 domains. A domain can contribute many
+page captures, and a URL can be captured more than once. These counts
+describe the selected release and filters. Discovery, crawl scheduling,
+and access rules such as \texttt{robots.txt} affect coverage.
+
+\subsection{Kinyarwanda coverage}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{figures/public-language-share.pdf}
+\caption{Detected Kinyarwanda in the full index by zone. A domain counts
+when at least one of its captures carries the language tag.}
+\label{fig:language}
+\end{figure}
+
+We found Kinyarwanda tags on \IndexKinCaptures{} captures
+(\IndexKinPageShare) and in \IndexKinDomains{} domains
+(\IndexKinDomainShare). The capture share was 34.1\% in education, 23.7\%
+in business and 11.2\% in government (Figure~\ref{fig:language}).
+Multilingual captures could contribute to multiple languages and
+missing labels stayed in the denominator. In the HTML sample, the
+declared language appeared among the detected tags in \SampleLanguageAgreement{}
+captures with both labels.
+
+\clearpage
+\subsection{Centrality in the sampled link network}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{figures/public-pagerank.pdf}
+\caption{Six highest PageRank scores in the 100-domain WARC sample.}
+\label{fig:pagerank}
+\end{figure}
+
+We found \SampleEdges{} directed inter-domain edges in the sample.
+\TopRankDomain{} led PageRank (Figure~\ref{fig:pagerank}).
+\RankBaselineSentence{} The graph included only links between sampled
+domains. Equal zone quotas and one page per domain shape the ranks,
+so this ranking describes centrality within the observed graph.
+
+\paragraph{Repeated content.}
+MinHash identified \SampleDuplicateGroups{} groups with two or more pages.
+We found \SampleRepeatedCopies{} excess copies among \SamplePages{}
+captures (\SampleRepeatedShare). This estimate depends on the sample,
+the extracted text, shingle hashing and the similarity threshold.
+
+\section{Spark evidence and scale}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{One local run on the public WARC sample in Spark 4.3.0.}
+\label{tab:spark}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}r>{\raggedright\arraybackslash}X@{}}
+\toprule
+Step & Wall time & Physical plan evidence\\
+\midrule
+MinHash and grouping & \SampleMinHashTime &
+Broadcast hash join of candidate buckets, followed by an exchange and aggregation.\\
+PageRank, 12 rounds & \SamplePageRankTime &
+Joins for link contributions and exchanges for aggregate scores. Includes the top-ten display.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+We measured MinHash candidate generation and grouping, and the
+PageRank rounds after graph construction. The WARC sample occupied
+\SampleWarcSize{} and the silver Parquet occupied \SampleSilverSize.
+The notebooks saved the formatted physical plans and Spark UI evidence
+for both steps. With 100 times more captures, we would retain
+distributed parsing, measure skew and spill, and review the large
+similarity buckets before raising parallelism. We would also compare
+search scans with an inverted index.
+
+\clearpage
+\section{Stage 5. Search and evaluation}
+
+We indexed titles and text with Spark's \texttt{HashingTF} and
+\texttt{IDF}. The search used the same term weighting for queries and
+ranked pages by cosine similarity. It returned the highest-scoring page
+from each near-duplicate group with its title, URL, and short snippet.
+Text similarity was the sole ranking signal in this prototype.
+
+\begin{table}[htbp]
+\centering
+\caption{Two example queries on the public WARC sample. The counts are
+returned hits among up to ten results, with relevance review pending.}
+\label{tab:search}
+\begin{tabularx}{\linewidth}{@{}p{3.3cm}rX@{}}
+\toprule
+Query & Returned & First result's domain\\
+\midrule
+\SampleSearchRows
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The 10-query evaluation contains five Kinyarwanda queries and five
+English queries. It returned \SampleSearchHits{} hits in total. The
+group will mark each hit as relevant or irrelevant, then report the
+relevant count among the first ten. Table~\ref{tab:search} illustrates
+retrieval before those judgments are complete.
+
+\section{Conclusion and remaining evidence}
+
+The full index contained \IndexCaptures{} captures, with Kinyarwanda
+detected in \IndexKinPageShare{} of them. The HTML sample supported a
+working parser, a sampled PageRank graph and a TF-IDF search demo.
+The remaining evidence consists of the 30 manual parser checks,
+relevance judgments for the ten queries, and confirmed contributions.
+Different crawl coverage or a different archive sample could change
+the language estimates and link rankings.
+
+\begingroup
+\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0pt}
+\bibitem{brief} AIMS Rwanda. \emph{Assignment 2, Project 1. The Rwandan web}.
+Course project brief.
+\bibitem{instructions} AIMS Rwanda. \emph{Assignment 2. Instructions for all groups}.
+Course handout.
+\bibitem{notes} AIMS Rwanda. \emph{Big Data Analytics with Python}.
+Course notes, Chapters 7, 8, and 11.
+\bibitem{urlindex} Common Crawl. \emph{URL Index}.
+\url{https://www.commoncrawl.org/url-index}
+\bibitem{warc} Common Crawl. \emph{CDXJ Index}.
+\url{https://www.commoncrawl.org/cdxj-index}
+\bibitem{release} Common Crawl. \emph{November 2026 Crawl Archive Now Available}.
+\href{https://blog.commoncrawl.org/blog/november-2026-crawl-archive-now-available}{Release description and downloads.}
+\end{thebibliography}
+\endgroup
+
+\IfFileExists{figures/spark-minhash.png}{%
+  \IfFileExists{figures/spark-pagerank.png}{%
+    \clearpage
+    \section*{Spark UI evidence}
+    \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.72\linewidth]{figures/spark-minhash.png}
+    \caption{Spark UI job detail for a completed job in the MinHash group.}
+    \end{figure}
+    \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.72\linewidth]{figures/spark-pagerank.png}
+    \caption{Spark UI job detail for a completed PageRank iteration.}
+    \end{figure}
+  }{}
+}{}
+\end{document}
