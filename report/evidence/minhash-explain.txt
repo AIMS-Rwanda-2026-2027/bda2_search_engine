@@ -1,0 +1,139 @@
+== Physical Plan ==
+AdaptiveSparkPlan (25)
++- HashAggregate (24)
+   +- Exchange (23)
+      +- HashAggregate (22)
+         +- Project (21)
+            +- BroadcastHashJoin Inner BuildRight (20)
+               :- Project (11)
+               :  +- Filter (10)
+               :     +- Generate (9)
+               :        +- Filter (8)
+               :           +- Project (7)
+               :              +- InMemoryTableScan (1)
+               :                    +- InMemoryRelation (2)
+               :                          +- * Project (6)
+               :                             +- * Filter (5)
+               :                                +- * Project (4)
+               :                                   +- * Scan ExistingRDD (3)
+               +- BroadcastExchange (19)
+                  +- Project (18)
+                     +- Filter (17)
+                        +- Generate (16)
+                           +- Filter (15)
+                              +- Project (14)
+                                 +- InMemoryTableScan (12)
+                                       +- InMemoryRelation (13)
+                                             +- * Project (6)
+                                                +- * Filter (5)
+                                                   +- * Project (4)
+                                                      +- * Scan ExistingRDD (3)
+
+
+(1) InMemoryTableScan
+Output [2]: [page_id#17L, shingle_set#212]
+Arguments: [page_id#17L, shingle_set#212]
+
+(2) InMemoryRelation
+Arguments: [page_id#17L, shingle_set#212], StorageLevel(disk, memory, deserialized, 1 replicas)
+
+(3) Scan ExistingRDD [codegen id : 1]
+Output [13]: [page_id#17L, url#0, domain#18, zone#19, title#11, text#12, declared_language#20, content_languages#4, detected_languages#21, links#14, link_count#16, decode_replaced#15, crawl_label#10]
+Arguments: [page_id#17L, url#0, domain#18, zone#19, title#11, text#12, declared_language#20, content_languages#4, detected_languages#21, links#14, link_count#16, decode_replaced#15, crawl_label#10], MapPartitionsRDD[5] at localCheckpoint at NativeMethodAccessorImpl.java:0, ExistingRDD, UnknownPartitioning(0)
+
+(4) Project [codegen id : 1]
+Output [2]: [page_id#17L, UDF(UDF(coalesce(text#12, ))) AS shingles#206]
+Input [13]: [page_id#17L, url#0, domain#18, zone#19, title#11, text#12, declared_language#20, content_languages#4, detected_languages#21, links#14, link_count#16, decode_replaced#15, crawl_label#10]
+
+(5) Filter [codegen id : 1]
+Input [2]: [page_id#17L, shingles#206]
+Condition : (size(shingles#206, false) > 0)
+
+(6) Project [codegen id : 1]
+Output [2]: [page_id#17L, UDF(shingles#206) AS shingle_set#212]
+Input [2]: [page_id#17L, shingles#206]
+
+(7) Project
+Output [3]: [page_id#17L, shingle_set#212, UDF(shingle_set#212) AS signature#265]
+Input [2]: [page_id#17L, shingle_set#212]
+
+(8) Filter
+Input [3]: [page_id#17L, shingle_set#212, signature#265]
+Condition : ((size(signature#265, false) > 0) AND isnotnull(signature#265))
+
+(9) Generate
+Input [3]: [page_id#17L, shingle_set#212, signature#265]
+Arguments: posexplode(signature#265), [page_id#17L, shingle_set#212, signature#265], false, [entry#270, hashValue#271]
+
+(10) Filter
+Input [5]: [page_id#17L, shingle_set#212, signature#265, entry#270, hashValue#271]
+Condition : isnotnull(hashValue#271)
+
+(11) Project
+Output [3]: [struct(page_id, page_id#17L, shingle_set, shingle_set#212, signature, signature#265) AS datasetA#269, entry#270, hashValue#271]
+Input [5]: [page_id#17L, shingle_set#212, signature#265, entry#270, hashValue#271]
+
+(12) InMemoryTableScan
+Output [2]: [inputCol_5f8e6052e2e6#272, page_id#283L]
+Arguments: [inputCol_5f8e6052e2e6#272, page_id#283L]
+
+(13) InMemoryRelation
+Arguments: [page_id#283L, inputCol_5f8e6052e2e6#272], StorageLevel(disk, memory, deserialized, 1 replicas)
+
+(14) Project
+Output [3]: [page_id#283L, inputCol_5f8e6052e2e6#272 AS shingle_set#273, UDF(inputCol_5f8e6052e2e6#272) AS signature#276]
+Input [2]: [inputCol_5f8e6052e2e6#272, page_id#283L]
+
+(15) Filter
+Input [3]: [page_id#283L, shingle_set#273, signature#276]
+Condition : ((size(signature#276, false) > 0) AND isnotnull(signature#276))
+
+(16) Generate
+Input [3]: [page_id#283L, shingle_set#273, signature#276]
+Arguments: posexplode(signature#276), [page_id#283L, shingle_set#273, signature#276], false, [entry#281, hashValue#282]
+
+(17) Filter
+Input [5]: [page_id#283L, shingle_set#273, signature#276, entry#281, hashValue#282]
+Condition : isnotnull(hashValue#282)
+
+(18) Project
+Output [3]: [struct(page_id, page_id#283L, shingle_set, shingle_set#273, signature, signature#276) AS datasetB#280, entry#281, hashValue#282]
+Input [5]: [page_id#283L, shingle_set#273, signature#276, entry#281, hashValue#282]
+
+(19) BroadcastExchange
+Input [3]: [datasetB#280, entry#281, hashValue#282]
+Arguments: HashedRelationBroadcastMode(List(input[1, int, false], input[2, vector, true]),false), [plan_id=658]
+
+(20) BroadcastHashJoin
+Left keys [2]: [entry#270, hashValue#271]
+Right keys [2]: [entry#281, hashValue#282]
+Join type: Inner
+Join condition: ((UDF(datasetA#269.shingle_set, datasetB#280.shingle_set) < 0.30000000000000004) AND (datasetA#269.page_id < datasetB#280.page_id))
+
+(21) Project
+Output [2]: [datasetA#269, datasetB#280]
+Input [6]: [datasetA#269, entry#270, hashValue#271, datasetB#280, entry#281, hashValue#282]
+
+(22) HashAggregate
+Input [2]: [datasetA#269, datasetB#280]
+Keys [2]: [datasetA#269, datasetB#280]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [datasetA#269, datasetB#280]
+
+(23) Exchange
+Input [2]: [datasetA#269, datasetB#280]
+Arguments: hashpartitioning(datasetA#269, datasetB#280, 4), ENSURE_REQUIREMENTS, [plan_id=663]
+
+(24) HashAggregate
+Input [2]: [datasetA#269, datasetB#280]
+Keys [2]: [datasetA#269, datasetB#280]
+Functions: []
+Aggregate Attributes: []
+Results [3]: [datasetA#269.page_id AS src#321L, datasetB#280.page_id AS dst#322L, UDF(datasetA#269.shingle_set, datasetB#280.shingle_set) AS distance#312]
+
+(25) AdaptiveSparkPlan
+Output [3]: [src#321L, dst#322L, distance#312]
+Arguments: isFinalPlan=false
+
+

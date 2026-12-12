@@ -1,0 +1,357 @@
+== Physical Plan ==
+AdaptiveSparkPlan (55)
++- Project (54)
+   +- BroadcastNestedLoopJoin Cross BuildRight (53)
+      :- Project (37)
+      :  +- SortMergeJoin LeftOuter (36)
+      :     :- Sort (14)
+      :     :  +- InMemoryTableScan (1)
+      :     :        +- InMemoryRelation (2)
+      :     :              +- AdaptiveSparkPlan (13)
+                              +- == Final Plan ==
+                                 ResultQueryStage (10)
+                                 +- * HashAggregate (9)
+                                    +- ShuffleQueryStage (8), Statistics(sizeInBytes=3.2 KiB, rowCount=100)
+                                       +- Exchange (7)
+                                          +- * HashAggregate (6)
+                                             +- * Project (5)
+                                                +- * Filter (4)
+                                                   +- * Scan ExistingRDD (3)
+                              +- == Initial Plan ==
+                                 HashAggregate (12)
+                                 +- Exchange (11)
+                                    +- HashAggregate (6)
+                                       +- Project (5)
+                                          +- Filter (4)
+                                             +- Scan ExistingRDD (3)
+      :     +- Sort (35)
+      :        +- HashAggregate (34)
+      :           +- Exchange (33)
+      :              +- HashAggregate (32)
+      :                 +- Project (31)
+      :                    +- SortMergeJoin Inner (30)
+      :                       :- Sort (17)
+      :                       :  +- Exchange (16)
+      :                       :     +- Scan ExistingRDD (15)
+      :                       +- Project (29)
+      :                          +- SortMergeJoin LeftOuter (28)
+      :                             :- Sort (21)
+      :                             :  +- Filter (20)
+      :                             :     +- InMemoryTableScan (18)
+      :                             :           +- InMemoryRelation (19)
+      :                             :                 +- AdaptiveSparkPlan (13)
+                                                         +- == Final Plan ==
+                                                            ResultQueryStage (10)
+                                                            +- * HashAggregate (9)
+                                                               +- ShuffleQueryStage (8), Statistics(sizeInBytes=3.2 KiB, rowCount=100)
+                                                                  +- Exchange (7)
+                                                                     +- * HashAggregate (6)
+                                                                        +- * Project (5)
+                                                                           +- * Filter (4)
+                                                                              +- * Scan ExistingRDD (3)
+                                                         +- == Initial Plan ==
+                                                            HashAggregate (12)
+                                                            +- Exchange (11)
+                                                               +- HashAggregate (6)
+                                                                  +- Project (5)
+                                                                     +- Filter (4)
+                                                                        +- Scan ExistingRDD (3)
+      :                             +- Sort (27)
+      :                                +- HashAggregate (26)
+      :                                   +- Exchange (25)
+      :                                      +- HashAggregate (24)
+      :                                         +- Project (23)
+      :                                            +- Scan ExistingRDD (22)
+      +- BroadcastExchange (52)
+         +- HashAggregate (51)
+            +- Exchange (50)
+               +- HashAggregate (49)
+                  +- Project (48)
+                     +- SortMergeJoin LeftOuter (47)
+                        :- Sort (40)
+                        :  +- InMemoryTableScan (38)
+                        :        +- InMemoryRelation (39)
+                        :              +- AdaptiveSparkPlan (13)
+                                          +- == Final Plan ==
+                                             ResultQueryStage (10)
+                                             +- * HashAggregate (9)
+                                                +- ShuffleQueryStage (8), Statistics(sizeInBytes=3.2 KiB, rowCount=100)
+                                                   +- Exchange (7)
+                                                      +- * HashAggregate (6)
+                                                         +- * Project (5)
+                                                            +- * Filter (4)
+                                                               +- * Scan ExistingRDD (3)
+                                          +- == Initial Plan ==
+                                             HashAggregate (12)
+                                             +- Exchange (11)
+                                                +- HashAggregate (6)
+                                                   +- Project (5)
+                                                      +- Filter (4)
+                                                         +- Scan ExistingRDD (3)
+                        +- Sort (46)
+                           +- HashAggregate (45)
+                              +- Exchange (44)
+                                 +- HashAggregate (43)
+                                    +- Project (42)
+                                       +- Scan ExistingRDD (41)
+
+
+(1) InMemoryTableScan
+Output [1]: [domain#18]
+Arguments: [domain#18]
+
+(2) InMemoryRelation
+Arguments: [domain#18], StorageLevel(disk, memory, deserialized, 1 replicas)
+
+(3) Scan ExistingRDD [codegen id : 1]
+Output [13]: [page_id#17L, url#0, domain#18, zone#19, title#11, text#12, declared_language#20, content_languages#4, detected_languages#21, links#14, link_count#16, decode_replaced#15, crawl_label#10]
+Arguments: [page_id#17L, url#0, domain#18, zone#19, title#11, text#12, declared_language#20, content_languages#4, detected_languages#21, links#14, link_count#16, decode_replaced#15, crawl_label#10], MapPartitionsRDD[5] at localCheckpoint at NativeMethodAccessorImpl.java:0, ExistingRDD, UnknownPartitioning(0)
+
+(4) Filter [codegen id : 1]
+Input [13]: [page_id#17L, url#0, domain#18, zone#19, title#11, text#12, declared_language#20, content_languages#4, detected_languages#21, links#14, link_count#16, decode_replaced#15, crawl_label#10]
+Condition : (isnotnull(domain#18) AND EndsWith(domain#18, .rw))
+
+(5) Project [codegen id : 1]
+Output [1]: [domain#18]
+Input [13]: [page_id#17L, url#0, domain#18, zone#19, title#11, text#12, declared_language#20, content_languages#4, detected_languages#21, links#14, link_count#16, decode_replaced#15, crawl_label#10]
+
+(6) HashAggregate [codegen id : 1]
+Input [1]: [domain#18]
+Keys [1]: [domain#18]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [domain#18]
+
+(7) Exchange
+Input [1]: [domain#18]
+Arguments: hashpartitioning(domain#18, 4), ENSURE_REQUIREMENTS, [plan_id=2039]
+
+(8) ShuffleQueryStage
+Output [1]: [domain#18]
+Arguments: 0
+
+(9) HashAggregate [codegen id : 2]
+Input [1]: [domain#18]
+Keys [1]: [domain#18]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [domain#18]
+
+(10) ResultQueryStage
+Output [1]: [domain#18]
+Arguments: 1
+
+(11) Exchange
+Input [1]: [domain#18]
+Arguments: hashpartitioning(domain#18, 4), ENSURE_REQUIREMENTS, [plan_id=1867]
+
+(12) HashAggregate
+Input [1]: [domain#18]
+Keys [1]: [domain#18]
+Functions: []
+Aggregate Attributes: []
+Results [1]: [domain#18]
+
+(13) AdaptiveSparkPlan
+Output [1]: [domain#18]
+Arguments: isFinalPlan=true
+
+(14) Sort
+Input [1]: [domain#18]
+Arguments: [domain#18 ASC NULLS FIRST], false, 0
+
+(15) Scan ExistingRDD
+Output [2]: [src#696, dst#718]
+Arguments: [src#696, dst#718], MapPartitionsRDD[148] at localCheckpoint at NativeMethodAccessorImpl.java:0, ExistingRDD, UnknownPartitioning(0)
+
+(16) Exchange
+Input [2]: [src#696, dst#718]
+Arguments: hashpartitioning(src#696, 4), ENSURE_REQUIREMENTS, [plan_id=2464]
+
+(17) Sort
+Input [2]: [src#696, dst#718]
+Arguments: [src#696 ASC NULLS FIRST], false, 0
+
+(18) InMemoryTableScan
+Output [1]: [domain#813]
+Arguments: [domain#813], [EndsWith(domain#813, .rw), isnotnull(domain#813)]
+
+(19) InMemoryRelation
+Arguments: [domain#813], StorageLevel(disk, memory, deserialized, 1 replicas)
+
+(20) Filter
+Input [1]: [domain#813]
+Condition : (EndsWith(domain#813, .rw) AND isnotnull(domain#813))
+
+(21) Sort
+Input [1]: [domain#813]
+Arguments: [domain#813 ASC NULLS FIRST], false, 0
+
+(22) Scan ExistingRDD
+Output [2]: [src#801, dst#802]
+Arguments: [src#801, dst#802], MapPartitionsRDD[148] at localCheckpoint at NativeMethodAccessorImpl.java:0, ExistingRDD, UnknownPartitioning(0)
+
+(23) Project
+Output [1]: [src#801]
+Input [2]: [src#801, dst#802]
+
+(24) HashAggregate
+Input [1]: [src#801]
+Keys [1]: [src#801]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#889L]
+Results [2]: [src#801, count#890L]
+
+(25) Exchange
+Input [2]: [src#801, count#890L]
+Arguments: hashpartitioning(src#801, 4), ENSURE_REQUIREMENTS, [plan_id=2454]
+
+(26) HashAggregate
+Input [2]: [src#801, count#890L]
+Keys [1]: [src#801]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#764L]
+Results [2]: [src#801, count(1)#764L AS out_degree#761L]
+
+(27) Sort
+Input [2]: [src#801, out_degree#761L]
+Arguments: [src#801 ASC NULLS FIRST], false, 0
+
+(28) SortMergeJoin
+Left keys [1]: [domain#813]
+Right keys [1]: [src#801]
+Join type: LeftOuter
+Join condition: None
+
+(29) Project
+Output [2]: [domain#813, out_degree#761L]
+Input [3]: [domain#813, src#801, out_degree#761L]
+
+(30) SortMergeJoin
+Left keys [1]: [src#696]
+Right keys [1]: [domain#813]
+Join type: Inner
+Join condition: None
+
+(31) Project
+Output [2]: [dst#718, out_degree#761L]
+Input [4]: [src#696, dst#718, domain#813, out_degree#761L]
+
+(32) HashAggregate
+Input [2]: [dst#718, out_degree#761L]
+Keys [1]: [dst#718]
+Functions [1]: [partial_sum((0.01 / cast(out_degree#761L as double)))]
+Aggregate Attributes [1]: [sum#887]
+Results [2]: [dst#718, sum#888]
+
+(33) Exchange
+Input [2]: [dst#718, sum#888]
+Arguments: hashpartitioning(dst#718, 4), ENSURE_REQUIREMENTS, [plan_id=2470]
+
+(34) HashAggregate
+Input [2]: [dst#718, sum#888]
+Keys [1]: [dst#718]
+Functions [1]: [sum((0.01 / cast(out_degree#761L as double)))]
+Aggregate Attributes [1]: [sum((0.01 / cast(out_degree#761L as double)))#810]
+Results [2]: [dst#718 AS domain#803, sum((0.01 / cast(out_degree#761L as double)))#810 AS received#804]
+
+(35) Sort
+Input [2]: [domain#803, received#804]
+Arguments: [domain#803 ASC NULLS FIRST], false, 0
+
+(36) SortMergeJoin
+Left keys [1]: [domain#18]
+Right keys [1]: [domain#803]
+Join type: LeftOuter
+Join condition: None
+
+(37) Project
+Output [2]: [domain#18, received#804]
+Input [3]: [domain#18, domain#803, received#804]
+
+(38) InMemoryTableScan
+Output [1]: [domain#826]
+Arguments: [domain#826]
+
+(39) InMemoryRelation
+Arguments: [domain#826], StorageLevel(disk, memory, deserialized, 1 replicas)
+
+(40) Sort
+Input [1]: [domain#826]
+Arguments: [domain#826 ASC NULLS FIRST], false, 0
+
+(41) Scan ExistingRDD
+Output [2]: [src#838, dst#839]
+Arguments: [src#838, dst#839], MapPartitionsRDD[148] at localCheckpoint at NativeMethodAccessorImpl.java:0, ExistingRDD, UnknownPartitioning(0)
+
+(42) Project
+Output [1]: [src#838]
+Input [2]: [src#838, dst#839]
+
+(43) HashAggregate
+Input [1]: [src#838]
+Keys [1]: [src#838]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#889L]
+Results [2]: [src#838, count#890L]
+
+(44) Exchange
+Input [2]: [src#838, count#890L]
+Arguments: hashpartitioning(src#838, 4), ENSURE_REQUIREMENTS, [plan_id=2478]
+
+(45) HashAggregate
+Input [2]: [src#838, count#890L]
+Keys [1]: [src#838]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#764L]
+Results [2]: [src#838, count(1)#764L AS out_degree#840L]
+
+(46) Sort
+Input [2]: [src#838, out_degree#840L]
+Arguments: [src#838 ASC NULLS FIRST], false, 0
+
+(47) SortMergeJoin
+Left keys [1]: [domain#826]
+Right keys [1]: [src#838]
+Join type: LeftOuter
+Join condition: None
+
+(48) Project
+Output [1]: [out_degree#840L]
+Input [3]: [domain#826, src#838, out_degree#840L]
+
+(49) HashAggregate
+Input [1]: [out_degree#840L]
+Keys: []
+Functions [1]: [partial_sum(CASE WHEN isnull(out_degree#840L) THEN 0.01 END)]
+Aggregate Attributes [1]: [sum#891]
+Results [1]: [sum#892]
+
+(50) Exchange
+Input [1]: [sum#892]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=2488]
+
+(51) HashAggregate
+Input [1]: [sum#892]
+Keys: []
+Functions [1]: [sum(CASE WHEN isnull(out_degree#840L) THEN 0.01 END)]
+Aggregate Attributes [1]: [sum(CASE WHEN isnull(out_degree#840L) THEN 0.01 END)#800]
+Results [1]: [coalesce(sum(CASE WHEN isnull(out_degree#840L) THEN 0.01 END)#800, 0.0) AS dangling_mass#796]
+
+(52) BroadcastExchange
+Input [1]: [dangling_mass#796]
+Arguments: IdentityBroadcastMode, [plan_id=2491]
+
+(53) BroadcastNestedLoopJoin
+Join type: Cross
+Join condition: None
+
+(54) Project
+Output [2]: [domain#18, (((coalesce(received#804, 0.0) + (dangling_mass#796 / 100.0)) * 0.85) + 0.0015000000000000002) AS pagerank#841]
+Input [3]: [domain#18, received#804, dangling_mass#796]
+
+(55) AdaptiveSparkPlan
+Output [2]: [domain#18, pagerank#841]
+Arguments: isFinalPlan=false
+
+

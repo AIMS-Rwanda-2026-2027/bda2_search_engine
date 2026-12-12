@@ -4,38 +4,39 @@
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
-\usepackage{amsmath}
-\usepackage{booktabs}
-\usepackage{tabularx}
-\usepackage{graphicx}
-\usepackage{tikz}
 \usepackage[english]{babel}
+\usepackage{booktabs,tabularx,graphicx,listings}
 
-\definecolor{AIMSRed}{RGB}{125,35,42}
-\definecolor{AIMSPale}{RGB}{247,239,239}
+\definecolor{AIMSRed}{HTML}{7D232A}
+\definecolor{AIMSPale}{HTML}{F7EFEF}
+\definecolor{AIMSTeal}{HTML}{1C6262}
 \setbeamercolor{structure}{fg=AIMSRed}
 \setbeamercolor{frametitle}{fg=AIMSRed}
+\setbeamercolor{framesubtitle}{fg=AIMSTeal}
 \setbeamercolor{title}{fg=AIMSRed}
 \setbeamercolor{block title}{bg=AIMSRed,fg=white}
 \setbeamercolor{block body}{bg=AIMSPale,fg=black}
 \setbeamertemplate{navigation symbols}{}
 \setbeamertemplate{caption}[numbered]
-\setbeamerfont{caption}{size=\footnotesize}
+\setbeamerfont{caption}{size=\scriptsize}
+\setbeamersize{text margin left=0.7cm,text margin right=0.7cm}
 \setbeamercovered{transparent}
-\setbeamersize{text margin left=0.75cm,text margin right=0.75cm}
-\renewcommand{\arraystretch}{1.16}
-\input{sample-results}
+\renewcommand{\arraystretch}{1.15}
+\lstset{basicstyle=\small\ttfamily,backgroundcolor=\color{AIMSPale},
+  keywordstyle=\color{AIMSRed},columns=fullflexible,keepspaces=true,
+  showstringspaces=false,breaklines=true,frame=single,rulecolor=\color{AIMSRed!35},
+  xleftmargin=0.12cm,xrightmargin=0.12cm,aboveskip=0.45em,belowskip=0.45em}
 \input{index-results}
-\hypersetup{pdftitle={The Rwandan web}, pdfauthor={AIMS Rwanda Group 7}}
+\input{sample-results}
+\hypersetup{pdftitle={The Rwandan web},pdfauthor={AIMS Rwanda Group 7}}
 
 \title[The Rwandan web]{The Rwandan web}
-\subtitle{Common Crawl analysis and search \\[-0.05em]
-\small Public crawl results and group walkthrough}
-\author[Group 7]{Wogute David Samuel \enspace\textbullet\enspace Phiri Precious NANGUNU\\
-Antonio Ny Toky Randrianirina \enspace\textbullet\enspace Uwase Irakoze Carine\\
+\subtitle{Common Crawl analysis and a browser search demo}
+\author[Group 7]{Wogute David Samuel \enspace\textbullet\enspace Antonio Ny Toky Randrianirina\\
+Phiri Precious NANGUNU \enspace\textbullet\enspace Uwase Irakoze Carine\\
 NDAHIRIWE Moise}
-\institute[AIMS Rwanda]{African Institute for Mathematical Sciences\\AIMS Rwanda\\
-Big Data Analytics with Python \enspace\textbullet\enspace Assignment 2}
+\institute[AIMS Rwanda]{African Institute for Mathematical Sciences\\
+AIMS Rwanda \enspace\textbullet\enspace Big Data Analytics with Python \enspace\textbullet\enspace Assignment 2}
 \date{}
 
 \begin{document}
@@ -44,126 +45,227 @@ Big Data Analytics with Python \enspace\textbullet\enspace Assignment 2}
 \maketitle
 \end{frame}
 
-\begin{frame}{Research questions}
-\begin{enumerate}
-    \item How many pages and registered domains did the crawl capture in each \texttt{.rw} zone?
-    \item How much Kinyarwanda did the crawl detect across government, education, and business?
-    \item Which domains are central in the captured link network?
-\end{enumerate}
+\section{1 Collect}
+\begin{frame}[fragile]{Stage 1 \enspace The full \texttt{.rw} index}
+\framesubtitle{Wogute David Samuel}
+\small
+We derived the index from the public November 2026 CDXJ blocks for
+\IndexCrawl. We kept successful HTML and XHTML captures and determined
+registered domains with libpsl.
 
-\vspace{0.5em}
-\begin{block}{From archive to search}
-Parquet index and WARC records \(\longrightarrow\) parsed pages
-\(\longrightarrow\) Spark analysis \(\longrightarrow\) report and search.
+\begin{lstlisting}[language=Python]
+with duckdb.connect() as db:
+    result = db.execute(COUNTS_SQL, [index_path])
+\end{lstlisting}
+
+\begin{lstlisting}[language=SQL]
+COUNT(*) AS page_records,
+COUNT(DISTINCT domain) AS distinct_domains
+\end{lstlisting}
+
+\begin{block}{What the index supports}
+\IndexCaptures{} captures across \IndexDomains{} domains. This full
+index is the basis for the size and detected-language findings.
+The lecturer's checklist matched 37 of its 60 listed \texttt{.rw} sites.
 \end{block}
-\small The lecturer has not shared a Parquet index. We built ours from
-Common Crawl's public November 2026 release, \IndexCrawl.
 \end{frame}
 
-\begin{frame}{Archive collection and HTML parsing}
+\begin{frame}[fragile]{Stage 1 \enspace Archive retrieval and bronze}
+\framesubtitle{Wogute David Samuel}
+\small
 \begin{columns}[T,onlytextwidth]
-\column{0.48\textwidth}
-\begin{block}{Archive verification}
-We counted captures by zone in DuckDB and compared capture identities and
-payload digests for the sampled WARC byte ranges.
-\end{block}
-\textbf{Public archive check}\par
-\SamplePages{} archived responses matched their index rows. All \VerifiedDigests{} SHA-1 digest comparisons matched.
+\column{0.57\textwidth}
+A WARC filename, offset and length identified each record on Common Crawl.
+The sampler saved the response as received, then the notebook matched
+it to the sampled index by URL and UTC capture second.
+\begin{lstlisting}[language=Python]
+end = offset + length - 1
+headers = {"Range": f"bytes={offset}-{end}"}
+\end{lstlisting}
 
-\column{0.48\textwidth}
-\begin{block}{Silver Parquet}
-We extracted titles, text, languages, and links with Beautiful Soup.
-Spark applied the parser through \texttt{mapPartitions}.
+\column{0.39\textwidth}
+\begin{block}{Validation}
+\SamplePages{} of \SamplePages{} HTML payloads matched their index rows.
+All \VerifiedDigests{} public digest checks agreed.
 \end{block}
-\textbf{Public sample}\par
-\SamplePages{} silver rows. \SampleReplacements{} pages required decoding replacement.
 \end{columns}
+
+\medskip
+\textbf{Bronze handoff.}\enspace \path{stage1/bronze.parquet} combines
+capture metadata and the binary HTML. We sampled 20 separate domains
+from each of five zones.
 \end{frame}
 
-\begin{frame}{Crawl size by zone}
+\section{2 Scrape}
+\begin{frame}[fragile]{Stage 2 \enspace From archived HTML to page fields}
+\framesubtitle{Antonio Ny Toky Randrianirina}
 \small
+The parser decodes archived bytes and extracts the title, visible text,
+declared language and outgoing links. The index already supplies
+Common Crawl's detected language.
+
+\begin{lstlisting}[language=Python]
+html, decode_replaced = decode_html(raw_html, charset)
+soup = BeautifulSoup(html, "html.parser")
+declared_language = soup.html.get("lang") if soup.html else None
+absolute = urljoin(base_url, href)
+\end{lstlisting}
+
+\begin{block}{Extraction order}
+We saved link destinations before removing menus, scripts and styles
+from the text. That let us use navigation links in the graph and reduced
+boilerplate for text analysis.
+\end{block}
+\end{frame}
+
+\begin{frame}[fragile]{Stage 2 \enspace Spark workers and silver Parquet}
+\framesubtitle{Antonio Ny Toky Randrianirina}
+\small
+The same parser powers the preview cell and the full distributed job.
+Each partition yields parsed rows with a defined schema.
+
+\begin{lstlisting}[language=Python]
+bronze = spark.read.parquet(str(bronze_path.resolve()))
+parsed = bronze.rdd.mapPartitions(parse_partition)
+silver = spark.createDataFrame(parsed, silver_schema)
+silver.write.mode("overwrite").parquet(str(silver_path))
+\end{lstlisting}
+
+\begin{block}{What we measured}
+\SamplePages{} silver rows, \SampleReplacements{} pages with decoding
+replacements and zero rows missing HTML. The group has a 30-page
+manual comparison sheet covering five zones, with seven sites from
+the lecturer's checklist.
+\end{block}
+\end{frame}
+
+\section{3 Analyze}
+\begin{frame}[fragile]{Stage 3 \enspace Language agreement and near-duplicates}
+\framesubtitle{Phiri Precious NANGUNU}
+\small
+Spark normalized language codes and compared the HTML declaration with
+Common Crawl's detected list. The codes agreed on \SampleLanguageAgreement{}
+pages with both labels.
+
+\begin{lstlisting}[language=Python]
+shingles = NGram(n=3, inputCol="words", outputCol="shingles")
+pairs = minhash.approxSimilarityJoin(
+    features, features, 1 - SIMILARITY_THRESHOLD, "distance"
+)
+\end{lstlisting}
+
+\begin{block}{Why we kept group IDs}
+Three-word shingles and a 0.70 similarity threshold yielded one
+two-page group, or one extra copy. The group ID gives search one slot
+for those near-duplicates.
+\end{block}
+\end{frame}
+
+\begin{frame}{Stage 3 \enspace The domain graph and Spark evidence}
+\framesubtitle{Phiri Precious NANGUNU}
+\small
+We mapped link hosts to sampled registered domains and kept a single
+directed edge per source and destination. PageRank ran for 12 rounds at
+damping 0.85, redistributing the score held by domains with no outgoing links.
+
 \begin{table}
 \centering
-\caption{Successful HTML captures and registered domains in the
-self-derived November 2026 index.}
-\label{tab:slide-size}
-\begin{tabular}{@{}lrr@{}}
-\toprule
-Zone & Captures & Domains\\
-\midrule
-\IndexZoneRows
-\midrule
-Total & \IndexCaptures & \IndexDomains\\
-\bottomrule
-\end{tabular}
-\end{table}
-Other \texttt{.rw} accounted for 61.1\% of the indexed captures.
-The table describes one public crawl release and its selected HTML records.
-\end{frame}
-
-\begin{frame}{Kinyarwanda coverage}
-\begin{figure}
-\centering
-\includegraphics[width=0.87\linewidth]{figures/public-language-share.pdf}
-\caption{Detected Kinyarwanda in the full public index by zone.}
-\label{fig:slide-language}
-\end{figure}
-\small
-\IndexKinCaptures{} captures (\IndexKinPageShare) and \IndexKinDomains{}
-domains (\IndexKinDomainShare) were tagged Kinyarwanda. In the HTML
-sample, declared and detected languages agreed on \SampleLanguageAgreement{}
-captures with both labels.
-
-\end{frame}
-
-\begin{frame}{Domain centrality and repeated content}
-\begin{figure}
-\centering
-\includegraphics[width=0.87\linewidth]{figures/public-pagerank.pdf}
-\caption{Six highest PageRank scores in the 100-domain WARC sample.}
-\label{fig:slide-pagerank}
-\end{figure}
-\small
-We found \SampleEdges{} directed edges. \TopRankDomain{} led PageRank
-within the sampled graph. MinHash found \SampleRepeatedCopies{} excess
-copies (\SampleRepeatedShare{} of captures).
-
-\end{frame}
-
-\begin{frame}{Spark timings and plans}
-\small
-\begin{table}
-\caption{Wall times and plan operators from the public WARC sample.}
-\label{tab:slide-spark}
+\caption{Measured Spark steps on the 100-page WARC sample.}
 \begin{tabularx}{\linewidth}{@{}l r X@{}}
 \toprule
-Measured step & Time & Physical plan\\
+Measured step & Time & Plan evidence\\
 \midrule
-MinHash and grouping & \SampleMinHashTime & Broadcast hash join, exchange, and aggregation\\
-PageRank, 12 rounds & \SamplePageRankTime & Domain joins and aggregate exchanges\\
+MinHash and grouping & \SampleMinHashTime & Broadcast hash join, exchange and aggregation\\
+PageRank, 12 rounds & \SamplePageRankTime & Sort-merge joins and aggregate exchanges\\
 \bottomrule
 \end{tabularx}
 \end{table}
-\medskip
+The report and \path{report/evidence/} contain the Spark UI and formatted
+plans. At 100 times the data, bucket skew, shuffle and spill would guide
+partitioning choices.
+\end{frame}
 
-One local Spark 4.3.0 run with two task threads and saved plans. PageRank
-timing includes the top-ten display.
-\begin{block}{Larger-crawl implications}
-With more data, we would inspect MinHash bucket skew, measure shuffle and
-spill, checkpoint ranks, and compare vector scans with indexed retrieval.
+\section{4 Report}
+\begin{frame}{Stage 4 \enspace Crawl size and detected Kinyarwanda}
+\framesubtitle{Uwase Irakoze Carine}
+\begin{columns}[T,onlytextwidth]
+\column{0.38\textwidth}
+\small
+\textbf{Full index}\\
+\IndexCaptures{} captures from \IndexDomains{} domains. Other
+\texttt{.rw} accounted for 61.1\% of captures.
+
+\medskip
+\textbf{Kinyarwanda}\\
+\IndexKinPageShare{} of captures and \IndexKinDomainShare{} of
+domains had a Kinyarwanda tag. Among the three main comparison
+zones, education led at 34.1\% of captures.
+
+\column{0.59\textwidth}
+\begin{figure}
+\centering
+\includegraphics[width=\linewidth]{figures/public-language-share.pdf}
+\caption{Detected Kinyarwanda by zone in the full public index.}
+\end{figure}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Stage 4 \enspace What the centrality ranking means}
+\framesubtitle{Uwase Irakoze Carine}
+\begin{columns}[T,onlytextwidth]
+\column{0.52\textwidth}
+\begin{figure}
+\centering
+\includegraphics[width=\linewidth]{figures/public-pagerank.pdf}
+\caption{Six highest PageRank scores in the HTML sample.}
+\end{figure}
+
+\column{0.45\textwidth}
+\small
+\textbf{Observed graph}\\
+\TopRankDomain{} led a graph of \SampleEdges{} edges. Eight domains
+tied on incoming links. The observed ICT Chamber link passed its
+outgoing share to RISA.
+
+\medskip
+\textbf{Interpretation}\\
+The result applies to one archived page per sampled domain. UR and
+RURA were also in the sample. Sites such as \texttt{igihe.com} are outside
+the country-code scope.
+\end{columns}
+\end{frame}
+
+\section{5 Search}
+\begin{frame}[fragile]{Stage 5 \enspace Retrieving and ranking archived pages}
+\framesubtitle{NDAHIRIWE Moise}
+\small
+The Stage 5 notebook fits TF-IDF on page titles and body text. Queries use
+the same tokenizer, hash buckets and IDF weights as the saved vectors.
+
+\begin{lstlisting}[language=Python]
+model = Pipeline(stages=[tokenizer, term_frequency,
+                         inverse_frequency]).fit(documents)
+within_group = Window.partitionBy("group_id").orderBy(*order)
+\end{lstlisting}
+
+\begin{block}{Search result}
+Cosine similarity orders matches and the Spark window keeps one
+page per near-duplicate group. The browser and notebook share the
+ranking code. We used text similarity alone because the link graph
+was sparse.
 \end{block}
 \end{frame}
 
-\begin{frame}{Search prototype}
+\begin{frame}{Stage 5 \enspace Browser demo and relevance review}
+\framesubtitle{NDAHIRIWE Moise}
 \small
-We weighted page titles and text with Spark TF-IDF. The prototype ranked
-results by cosine similarity and returned one result per near-duplicate group.
-\medskip
+The browser demo uses the saved index and returns clickable titles,
+addresses and short snippets. The query \emph{akazi Rwanda} demonstrates
+the interface at \url{http://127.0.0.1:8765/}.
 
 \begin{table}
-\caption{Two queries on the public WARC sample.}
-\label{tab:slide-search}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3cm}rX@{}}
+\caption{Example results from the November 2026 HTML sample.}
+\begin{tabularx}{\linewidth}{@{}p{4.25cm}rX@{}}
 \toprule
 Query & Returned & First result's domain\\
 \midrule
@@ -172,26 +274,29 @@ Query & Returned & First result's domain\\
 \end{tabularx}
 \end{table}
 
-\medskip
-
-\begin{block}{Evaluation}
-Five queries in Kinyarwanda and five in English are ready for manual
-review of up to ten results per query. Relevance judgments are pending.
+\begin{block}{Evaluation status}
+Five Kinyarwanda and five English queries returned \SampleSearchHits{}
+hits. Eight queries have results awaiting human relevance labels.
+Two queries returned zero results.
 \end{block}
 \end{frame}
 
-\begin{frame}{Group handoff}
+\section*{Conclusion}
+\begin{frame}{What this crawl lets us say}
 \begin{itemize}
-    \item The public index and the 100-page WARC sample support the current findings.
-    \item The archived payloads passed 20 comparisons against public index digests.
-    \item Manual parser checks and the 10-query relevance evaluation are ready for the group.
-    \item Confirmed member contributions and any lecturer follow-up remain open.
+\item The full index supports capture, domain and detected-language counts.
+\item The archived HTML sample supports the parser, graph and working
+      browser search. Its limited links and page coverage shape both ranks
+      and retrieval results.
+\item The remaining submission evidence is the 30-page parser review
+      and the relevance labels for the 47 returned search results.
 \end{itemize}
 
 \medskip
 \small Sources include the AIMS Rwanda Assignment 2 briefs,
-\href{https://blog.commoncrawl.org/blog/november-2026-crawl-archive-now-available}{Common Crawl's November 2026 release}
-and its \href{https://www.commoncrawl.org/cdxj-index}{CDXJ documentation}.
+\href{https://blog.commoncrawl.org/blog/november-2026-crawl-archive-now-available}{Common Crawl's November 2026 release},
+its \href{https://www.commoncrawl.org/cdxj-index}{CDXJ documentation},
+and the lecturer's \emph{Project 1 .rw websites to look for} checklist.
 \end{frame}
 
 \end{document}
